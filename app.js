@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 120;
+const VERSAO = 121;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -809,6 +809,35 @@ function projetar(a, gmdSim, hoje) {
   return { peso, dias, base: ultima.weight, ganho: peso - ultima.weight };
 }
 
+// O RÓTULO DE DIAS TEM DE DESCREVER A PROJEÇÃO QUE ELE RESUME.
+//
+// O cartão dizia "Ganho em 39 dias", e 39 eram os dias desde a pesagem mais
+// recente DO REBANHO. Só que projetar() projeta cada animal a partir da última
+// balança DELE: quem ficou de fora da última rodada vem projetado de muito mais
+// longe, e o ganho do cartão soma todos.
+//
+// Medido no aplicativo rodando, com dois animais — um pesado há 39 dias e outro
+// há 100, GMD 0,400: o cartão mostrava 55,6 kg de ganho e declarava uma base
+// que produz 31,2 kg. 78% a mais do que o rótulo explica. Pior, o bloco do
+// valor logo abaixo dizia "100 dias" na mesma tela — dois números de dias para
+// a mesma projeção.
+//
+// Quem confere na calculadora com a base declarada erra junto e confia. Agora a
+// tela diz o vão de verdade, e quando ele não é um número só, diz os dois.
+function vaosDaProjecao(lista, gmdSim, hoje) {
+  let min = null, max = null, n = 0;
+  (lista || []).forEach(a => {
+    const p = projetar(a, gmdSim, hoje);
+    if (!p) return;
+    n++;
+    if (min == null || p.dias < min) min = p.dias;
+    if (max == null || p.dias > max) max = p.dias;
+  });
+  return { min, max, n };
+}
+const textoVao = v => v.min == null ? '—'
+  : v.min === v.max ? `${v.min} dia(s)` : `${v.min} a ${v.max} dias`;
+
 // ===== Estoque de gado, em cabeças =====
 // O rebanho com brinco responde "quais animais eu tenho". Este livro responde
 // "QUANTAS CABEÇAS eu tenho" — e são perguntas diferentes assim que entra um
@@ -1140,7 +1169,7 @@ function valorDoRebanho(gmdSim) {
   const medido = informado == null ? gmdMedidoDoRebanho() : null;
   const gmd = informado != null ? informado : medido;
   const origemGmd = informado != null ? 'informado' : (medido != null ? 'medido' : null);
-  let kg = 0, kgHoje = 0, n = 0, diasMax = 0;
+  let kg = 0, kgHoje = 0, n = 0;
   ativos.forEach(a => {
     const ws = wOf(a.id);
     const ultima = ws.length ? ws[ws.length - 1] : null;
@@ -1151,14 +1180,17 @@ function valorDoRebanho(gmdSim) {
     // Sem GMD nenhum — rebanho com uma pesagem só — hoje é a própria balança, e
     // a tela diz por quê em vez de inventar um ritmo de ganho.
     kgHoje += p ? p.peso : ultima.weight;
-    if (p && p.dias > diasMax) diasMax = p.dias;
   });
   if (!n) return null;
+  // O vão sai da MESMA função que o cartão da estimativa usa. Antes eram duas
+  // contas, e elas discordavam na mesma tela: o cartão dizia 39 dias e este
+  // bloco dizia 100, para a mesma projeção.
+  const vao = vaosDaProjecao(ativos, gmd, hoje);
   const arrobas = arrobasDe(kg, settings.yield);
   const arrobasHoje = arrobasDe(kgHoje, settings.yield);
   return {
     preco, rend: settings.yield, n, semPeso: ativos.length - n, hoje,
-    gmd, origemGmd, dias: diasMax,
+    gmd, origemGmd, dias: vao.max || 0, vao,
     kg, arrobas, valor: preco == null ? null : arrobas * preco,
     // Vale para os dois lados: com GMD negativo — seca, por exemplo — a
     // estimativa cai, e o bloco tem de acompanhar em vez de fingir que o
@@ -1841,7 +1873,11 @@ function renderRebanho() {
     .filter(Boolean).map(x => x.peso);
   const temEst = Number.isFinite(gmdSim) && pesosEst.length > 0;
   const totalEst = pesosEst.reduce((s, p) => s + p, 0);
-  const diasDesde = lastDates.length ? Math.max(0, daysBetween(lastDates[lastDates.length - 1], hoje)) : 0;
+  // O vão REAL da projeção, animal por animal — e não os dias desde a pesagem
+  // mais recente do rebanho, que era o que o rótulo dizia enquanto a conta
+  // fazia outra coisa. O cartão "Últ. pesagem · há N dias" lá em cima continua
+  // com os dias desde a última balança, porque ali o número é esse mesmo.
+  const vaoEst = vaosDaProjecao(activeAnimals, gmdSim, hoje);
   // ---- quanto vale o rebanho ----
   const vr = valorDoRebanho(gmdSim);
   const caixaV = $('bov-valor');
@@ -1889,7 +1925,7 @@ function renderRebanho() {
         + 'por isso o número de lá pode ser diferente.'
         + (vr.temProjecao
           ? ' O valor de hoje é <b>estimativa</b>: o peso vem de projeção, não de balança'
-            + (vr.dias > 0 ? ` — são ${vr.dias} dia(s) desde a última pesagem` : '')
+            + (vr.dias > 0 ? ` — ${textoVao(vr.vao)} desde a balança de cada um` : '')
             + '. Pese o lote para trocar a estimativa por medida.'
           : (vr.gmd == null
             // Rebanho com uma rodada só não tem ritmo medido. Dizer isso é
@@ -2027,7 +2063,7 @@ function renderRebanho() {
   // negociação, e não faria sentido precisar abrir o bloco para vê-lo.
   $('bov-est-cab').innerHTML = cabecaDobra('Estimativa do rebanho hoje',
     temEst ? fmtN(arrobaOf(totalEst), 0) + ' @' : '',
-    temEst ? `${fmtN(totalEst / pesosEst.length, 0)} kg médios · GMD ${fmtN(gmdSim, 3)} · ${diasDesde}d`
+    temEst ? `${fmtN(totalEst / pesosEst.length, 0)} kg médios · GMD ${fmtN(gmdSim, 3)} · ${textoVao(vaoEst)}`
       : 'informe o GMD do lote para projetar');
   $('bov-est-nota').textContent = !Number.isFinite(gmdSim)
     ? 'Informe o GMD que o lote vem fazendo para ver onde o rebanho estaria hoje.'
@@ -2039,7 +2075,7 @@ function renderRebanho() {
     $('bov-stats-est').innerHTML = `
       <div class="stat-card est"><div class="stat-value">${fmtN(mediaEst, 0)} kg</div><div class="stat-label">Peso médio hoje (est.)</div></div>
       <div class="stat-card est"><div class="stat-value">${fmtN(arrobaOf(totalEst), 0)} @</div><div class="stat-label">Total hoje (est.)</div></div>
-      <div class="stat-card est"><div class="stat-value ${ganho < 0 ? 'neg' : ''}">${ganho >= 0 ? '+' : ''}${fmtN(ganho, 1)} @</div><div class="stat-label">Ganho em ${diasDesde} dias</div></div>`;
+      <div class="stat-card est"><div class="stat-value ${ganho < 0 ? 'neg' : ''}">${ganho >= 0 ? '+' : ''}${fmtN(ganho, 1)} @</div><div class="stat-label">Ganho em ${textoVao(vaoEst)}</div></div>`;
   } else $('bov-stats-est').innerHTML = '';
   const byIdent = cmpBrinco;
   // A busca filtra a LISTA, e não os cartões: eles respondem "como está o

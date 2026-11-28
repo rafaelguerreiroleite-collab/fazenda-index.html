@@ -161,6 +161,91 @@ export default async function () {
     absurdo.vistos.length === absurdo.sobrevivem,
     `${absurdo.vistos.length} linhas · ${absurdo.sobrevivem} projetáveis`);
 
+  // ---------- o rótulo de dias tem de reproduzir o ganho ----------
+  //
+  // Perguntado pelo dono de onde saía o valor da arroba, a conferência da tela
+  // dele na calculadora não fechou: o cartão dizia "Ganho em 39 dias" e o ganho
+  // mostrado precisava de mais dias do que isso para existir.
+  //
+  // A causa: 39 eram os dias desde a pesagem mais recente DO REBANHO, enquanto
+  // a projeção soma cada animal a partir da última balança DELE. Quem ficou de
+  // fora da última rodada vinha de muito mais longe. Medido na v120, com um
+  // animal pesado há 39 dias e outro há 100: ganho de 55,6 kg sob um rótulo que
+  // produz 31,2 kg — 78% a mais do que a base declarada explica.
+  //
+  // A conferência é de PROPRIEDADE: o ganho que a tela mostra tem de nascer da
+  // base que ela declara. Ela não sabe como o rótulo é montado e continua
+  // valendo se a implementação mudar.
+  t.secao('o rótulo de dias reproduz o ganho que a tela mostra');
+  // O bloco do valor só escreve a base quando há preço da arroba — sem ele a
+  // tela pede o preço, e com razão. É de lá que vem o segundo rótulo de dias.
+  await pagina.evaluate(() => { custoParams.precoArroba = 400; settings.yield = 50; });
+  await estimar(pagina, '0,500');
+  const rotulo = await pagina.evaluate(() => {
+    const hoje = todayISO();
+    const ativos = animals.filter(noRebanho);
+    const projs = ativos.map(a => projetar(a, 0.5, hoje)).filter(Boolean);
+    const dias = projs.map(p => p.dias);
+    const cab = document.getElementById('bov-est-cab').textContent;
+    const cartao = document.getElementById('bov-stats-est').textContent;
+    const valor = document.getElementById('bov-valor').textContent;
+    const nums = s => (s.match(/Ganho em ([\d]+) a ([\d]+) dias/) || []).slice(1).map(Number);
+    return {
+      cab: cab.replace(/\s+/g, ' '), cartao: cartao.replace(/\s+/g, ' '),
+      valor: valor.replace(/\s+/g, ' '),
+      rotuloMin: nums(cartao)[0], rotuloMax: nums(cartao)[1],
+      diasMin: Math.min(...dias), diasMax: Math.max(...dias),
+      ganhoKg: projs.reduce((s, p) => s + p.ganho, 0), n: projs.length
+    };
+  });
+  // Os animais deste cenário foram pesados em dias diferentes de propósito, e
+  // é justamente aí que um número só mente.
+  t.conferir('com balanças em dias diferentes, o rótulo mostra o vão, não um número só',
+    Number.isFinite(rotulo.rotuloMin) && rotulo.rotuloMax > rotulo.rotuloMin,
+    rotulo.cartao.slice(0, 110));
+  t.conferir('as pontas do vão são as pontas de verdade da projeção',
+    rotulo.rotuloMin === rotulo.diasMin && rotulo.rotuloMax === rotulo.diasMax,
+    `rótulo ${rotulo.rotuloMin}–${rotulo.rotuloMax} · real ${rotulo.diasMin}–${rotulo.diasMax}`);
+  // A propriedade que pega o defeito: o ganho cabe dentro do vão declarado, e
+  // NÃO caberia dentro de uma ponta só.
+  t.conferir('o ganho mostrado cabe dentro do vão declarado',
+    rotulo.ganhoKg >= 0.5 * rotulo.rotuloMin * rotulo.n - 1e-6 &&
+    rotulo.ganhoKg <= 0.5 * rotulo.rotuloMax * rotulo.n + 1e-6,
+    `${rotulo.ganhoKg.toFixed(1)} kg · vão dá de ` +
+    `${(0.5 * rotulo.rotuloMin * rotulo.n).toFixed(1)} a ${(0.5 * rotulo.rotuloMax * rotulo.n).toFixed(1)} kg`);
+  t.conferir('e NÃO sairia da ponta curta sozinha — que era o rótulo antigo',
+    Math.abs(rotulo.ganhoKg - 0.5 * rotulo.diasMin * rotulo.n) > 1e-6,
+    `${rotulo.ganhoKg.toFixed(1)} kg contra ${(0.5 * rotulo.diasMin * rotulo.n).toFixed(1)} kg`);
+  // Dois lugares, uma conta: o bloco do valor dizia 100 dias enquanto o cartão
+  // dizia 39, na mesma tela, para a mesma projeção.
+  t.conferir('o bloco do valor declara o MESMO vão que o cartão',
+    rotulo.valor.indexOf(`${rotulo.diasMin} a ${rotulo.diasMax} dias`) >= 0,
+    rotulo.valor.slice(0, 200));
+  t.conferir('e o cabeçalho da estimativa também',
+    rotulo.cab.indexOf(`${rotulo.diasMin} a ${rotulo.diasMax} dias`) >= 0, rotulo.cab);
+
+  // Rebanho pesado todo no mesmo dia: aí o vão É um número só, e a conta fecha
+  // exatamente. Sem isto, trocar o rótulo por "0 a 9999 dias" passaria.
+  const mesmoDia = await pagina.evaluate(() => {
+    const hoje = todayISO();
+    const d = new Date(hoje + 'T12:00'); d.setDate(d.getDate() - 20);
+    const vinte = d.toISOString().slice(0, 10);
+    animals = [{ id: 'm1', ident: 'M1' }, { id: 'm2', ident: 'M2' }];
+    weighings = [{ id: 'q1', animalId: 'm1', date: vinte, weight: 300 },
+                 { id: 'q2', animalId: 'm2', date: vinte, weight: 320 }];
+    $('bov-gmd-sim').value = '0,500';
+    render();
+    const projs = animals.map(a => projetar(a, 0.5, hoje)).filter(Boolean);
+    return { cartao: document.getElementById('bov-stats-est').textContent.replace(/\s+/g, ' '),
+      ganhoKg: projs.reduce((s, p) => s + p.ganho, 0), n: projs.length };
+  });
+  t.conferir('todos pesados no mesmo dia: o rótulo é um número só',
+    / 20 dia\(s\)/.test(mesmoDia.cartao), mesmoDia.cartao.slice(0, 110));
+  t.conferir('e aí o ganho sai exato da base declarada',
+    Math.abs(mesmoDia.ganhoKg - 0.5 * 20 * mesmoDia.n) < 1e-6,
+    `${mesmoDia.ganhoKg} kg · declarado ${0.5 * 20 * mesmoDia.n} kg`);
+
+  await pagina.evaluate(`(${MONTAR.toString()})()`);
   await estimar(pagina, '');
   t.conferir('nenhum erro de JavaScript em todo o percurso',
     errosJS.length === 0, errosJS.join(' | '));
