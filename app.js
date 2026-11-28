@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 122;
+const VERSAO = 123;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -1444,6 +1444,29 @@ function avgCostOf(iid) {
   const lista = moves.filter(m => m.itemId === iid && Number.isFinite(m.qty))
     .sort((a, b) => String(a.date).localeCompare(String(b.date))
       || String(a.id).localeCompare(String(b.id)));
+  // MIGALHA DE PONTO FLUTUANTE NÃO É SALDO.
+  //
+  // A saída que esvazia o estoque EXATAMENTE deveria deixar zero, e em
+  // aritmética de verdade deixa. Em ponto flutuante sobra uma migalha — da
+  // ordem de 0,00000000000005 — porque 399,62 e as parcelas que o consomem não
+  // têm representação exata em binário. "qtd <= 0" não enxerga migalha
+  // positiva: a base não zerava, e o custo médio virava a razão entre duas
+  // migalhas, um número sem significado nenhum.
+  //
+  // Achado pela varredura de 5.000.000 de casos, 3 violações. Uma delas:
+  // entrada única de 399,62 kg a R$ 122,80, consumida até o fim em três
+  // saídas — e o custo médio saía R$ 128,00 num item que só foi comprado a
+  // R$ 122,80. Esse número multiplica o saldo na avaliação do estoque, que
+  // vira custo de produção no relatório.
+  //
+  // E não é caso exótico: esvaziar um item até o fim é o que se faz com um
+  // saco de sal. O que é raro é a migalha cair do lado positivo.
+  //
+  // O limite acompanha a escala dos lançamentos em vez de ser um número
+  // cravado: nada abaixo de um trilionésimo do maior movimento é saldo, e
+  // qualquer quantidade que alguém digite está muito acima disso.
+  const escala = lista.reduce((s, m) => Math.max(s, Math.abs(m.qty)), 0);
+  const NADA = Math.max(1e-9, escala * 1e-12);
   let qtd = 0, valor = 0, viuPreco = false;
   for (const m of lista) {
     if (m.type === 'entrada') {
@@ -1456,9 +1479,9 @@ function avgCostOf(iid) {
       // varredura por propriedades pegou isso também, com R$ 12 numa faixa que
       // começava em R$ 21. O saldo continua contando essa quantidade; o que ela
       // não faz é inventar um custo que ninguém informou.
-      if (qtd > 0) { const media = valor / qtd; qtd += m.qty; valor += m.qty * media; }
+      if (qtd > NADA) { const media = valor / qtd; qtd += m.qty; valor += m.qty * media; }
     } else {
-      const media = qtd > 0 ? valor / qtd : 0;
+      const media = qtd > NADA ? valor / qtd : 0;
       const sai = Math.min(m.qty, Math.max(qtd, 0));
       qtd -= m.qty; valor -= sai * media;
       // Saiu mais do que entrou: não há estoque que um valor represente. A tela
@@ -1471,14 +1494,14 @@ function avgCostOf(iid) {
       // propriedades pegou isso na hora — R$ 331 numa faixa que ia até R$ 146.
       // Média ponderada tem de ficar sempre entre o mais barato e o mais caro,
       // e com a base limpa ela fica.
-      if (qtd <= 0) { qtd = 0; valor = 0; }
+      if (qtd <= NADA) { qtd = 0; valor = 0; }
     }
   }
   if (!viuPreco) return null;
   // Saldo zerado ou negativo não tem custo médio próprio — mas o item teve
   // compras, então o que vale dizer é o preço da última entrada misturada, e
   // não "sem preço de compra".
-  if (qtd > 0) return valor / qtd;
+  if (qtd > NADA) return valor / qtd;
   const ultima = lista.filter(m => m.type === 'entrada'
     && Number.isFinite(m.unitCost) && m.unitCost > 0).pop();
   return ultima ? ultima.unitCost : null;

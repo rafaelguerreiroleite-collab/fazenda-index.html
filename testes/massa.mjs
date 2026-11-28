@@ -512,6 +512,56 @@ export default async function () {
     }
   `);
 
+  // Os dois casos que a varredura de 5.000.000 achou, guardados inteiros.
+  //
+  // Eles apareceram 3 vezes em cinco milhões de sorteios — a bateria de todo
+  // dia roda 120.000 e não os veria nunca. Sorteio acha o defeito uma vez;
+  // quem impede a volta dele é o caso guardado.
+  //
+  // O mecanismo: a saída que esvazia o estoque EXATAMENTE deixa uma migalha de
+  // ponto flutuante no lugar do zero, e o custo médio virava a razão entre duas
+  // migalhas. No segundo caso, um item comprado só a R$ 122,80 valia R$ 128,00.
+  t.secao('casos guardados: a migalha que sobra quando o estoque zera');
+  const guardados = await pagina.evaluate(() => {
+    const casos = [
+      { nome: 'entrada única consumida até o fim', preco: 122.8, moves: [
+        { d: '2015-02-28', t: 'saida', q: 256.78 },
+        { d: '2015-04-21', t: 'entrada', q: 399.62, c: 122.8 },
+        { d: '2018-06-01', t: 'saida', q: 117.28 },
+        { d: '2020-12-25', t: 'saida', q: 67.26 },
+        { d: '2022-10-09', t: 'entrada', q: 53.23 },
+        { d: '2022-10-24', t: 'saida', q: 268.31 }] },
+      { nome: 'seis compras e o estoque esvaziado', lo: 44.1, hi: 234.59, moves: [
+        { d: '2015-01-25', t: 'entrada', q: 143.29, c: 44.1 },
+        { d: '2015-02-06', t: 'entrada', q: 40.91, c: 124.14 },
+        { d: '2015-03-07', t: 'saida', q: 393.89 },
+        { d: '2015-07-18', t: 'saida', q: 223.34 },
+        { d: '2016-06-16', t: 'entrada', q: 53, c: 207.21 },
+        { d: '2016-10-27', t: 'entrada', q: 228.66, c: 234.59 },
+        { d: '2016-11-17', t: 'saida', q: 191.02 },
+        { d: '2016-11-29', t: 'saida', q: 340.54 },
+        { d: '2017-03-28', t: 'entrada', q: 199.74, c: 137.88 },
+        { d: '2017-05-01', t: 'entrada', q: 144.84 },
+        { d: '2018-10-26', t: 'saida', q: 122.66 },
+        { d: '2020-08-01', t: 'saida', q: 98.05 },
+        { d: '2020-09-27', t: 'entrada', q: 176.72, c: 179.49 },
+        { d: '2020-09-29', t: 'saida', q: 300.59 }] }
+    ];
+    return casos.map(c => {
+      items = [{ id: 'it', name: 'Item', unit: 'kg' }];
+      moves = c.moves.map((m, i) => ({ id: 'm' + i, itemId: 'it', date: m.d,
+        type: m.t, qty: m.q, unitCost: m.c }));
+      const precos = c.moves.filter(m => Number.isFinite(m.c)).map(m => m.c);
+      return { nome: c.nome, media: avgCostOf('it'),
+        lo: Math.min.apply(null, precos), hi: Math.max.apply(null, precos) };
+    });
+  });
+  guardados.forEach(g => {
+    t.conferir(`${g.nome}: a média fica na faixa dos preços pagos`,
+      g.media === null || (g.media >= g.lo - 1e-6 && g.media <= g.hi + 1e-6),
+      `R$ ${g.media} · faixa R$ ${g.lo} a R$ ${g.hi}`);
+  });
+
   // ======================================================================
   // 8. O REBANHO INTEIRO
   //
