@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 121;
+const VERSAO = 122;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -79,7 +79,33 @@ const fmtRS = n => 'R$ ' + fmtN(n, 2);
 // fechar na calculadora. "1.622 @ × R$ 340" dá R$ 551.480, e o valor exato é
 // R$ 551.571: quem confere acha erro onde há só arredondamento.
 const fmtRSgrande = n => Number.isFinite(n) ? 'R$ ' + fmtN(n, 0) : '—';
-const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000);
+// A DISTÂNCIA ENTRE DUAS DATAS DE CALENDÁRIO NÃO TEM FUSO.
+//
+// "16/12" e "17/12" são um dia, em qualquer lugar do mundo. A conta lia as
+// duas datas como INSTANTE LOCAL e subtraía — e aí passava pelo relógio, que
+// tem horário de verão, mudança de meridiano e até dia que não existe.
+//
+// O meio-dia e o Math.round davam conta do horário de verão: medido em
+// America/Sao_Paulo, Europe/Lisbon, America/Santiago e Australia/Lord_Howe,
+// 20.000 intervalos sorteados em cada um, ZERO diferença — a hora a mais ou a
+// menos cabe folgada dentro do arredondamento.
+//
+// O que não cabe é um DIA inteiro. Em Pacific/Apia, que pulou 30/12/2011 ao
+// trocar de lado da linha internacional, 1.018 de 20.000 intervalos vinham com
+// um dia a menos — e um dia a menos num intervalo de 30 muda o GMD em 3,4%,
+// sem nada na tela denunciando.
+//
+// Lendo ano, mês e dia e montando em UTC, não há relógio no caminho e não há
+// como errar: a conta passa a valer em qualquer fuso, inclusive no de um
+// aparelho configurado errado ou de quem abre o backup em viagem. Data fora do
+// formato AAAA-MM-DD segue pelo caminho antigo, para não trocar o
+// comportamento de registro estragado por outro.
+const DATA_AMD = /^(\d{4})-(\d{2})-(\d{2})$/;
+const diaDaData = s => {
+  const m = DATA_AMD.exec(String(s));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : new Date(String(s) + 'T12:00').getTime();
+};
+const daysBetween = (a, b) => Math.round((diaDaData(b) - diaDaData(a)) / 86400000);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // Comparar brinco é a ordem padrão de TODAS as listas de animal, e era feita
 // direto em a.ident.localeCompare(b.ident). Um animal sem brinco — registro

@@ -329,8 +329,19 @@ export default async function () {
     auto.v.kg === kgMedido, `${auto.v.kg} vs ${kgMedido}`);
   t.conferir('a tela diz que o GMD foi MEDIDO, e entre quais pesagens',
     /medido entre as duas últimas pesagens/.test(auto.corpo), auto.corpo.slice(0, 280));
-  t.conferir('e diz há quantos dias foi a balança mais antiga da projeção',
-    /25 dia\(s\) desde a última pesagem/.test(auto.corpo), auto.corpo.slice(-280));
+  // O VÃO, E NÃO UMA PONTA SÓ.
+  //
+  // Antes a frase dizia "25 dia(s) desde a última pesagem" — só a ponta mais
+  // velha, enquanto dez dos doze animais vinham de 21 dias. Dizer uma ponta e
+  // somar as duas é declarar base que não reproduz o número; o cartão da
+  // estimativa, que declarava a OUTRA ponta, exibia 39 contra 100 deste bloco,
+  // na mesma tela.
+  //
+  // Conferido como propriedade: a frase tem de trazer as duas pontas reais da
+  // projeção, que neste cenário são 21 (dez animais) e 25 (dois).
+  const vaoNaFrase = (auto.corpo.match(/(\d+) a (\d+) dias desde a balança de cada um/) || []).slice(1).map(Number);
+  t.conferir('e diz o VÃO da projeção, com as duas pontas de verdade',
+    vaoNaFrase[0] === 21 && vaoNaFrase[1] === 25, auto.corpo.slice(-280));
   t.conferir('o animal sem pesagem fica de fora dos dois totais',
     auto.v.n === 12 && auto.v.semPeso === 1, `${auto.v.n} · ${auto.v.semPeso}`);
 
