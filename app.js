@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 123;
+const VERSAO = 124;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -1614,6 +1614,108 @@ const termoBusca = { 'bfin-busca': '', 'av-busca': '', 'fz-busca': '',
 // intervalo apagado é exatamente o dos acentos.
 const semAcento = v => String(v == null ? '' : v)
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// A MESMA CATEGORIA ESCRITA DE DOIS JEITOS É DUAS CATEGORIAS NO TOTAL.
+//
+// Medido nos dados do dono, com os pares que ele tem na mão: "Comissão leilao"
+// R$ 942,80 e "Comissão de leilão" R$ 2.740,00 em linhas separadas; "Mão de
+// obra" e "Mão obra"; "Sal mineral", "Sal mineral/suplemento" e "sal mineral";
+// "Lenha" e "LENHA". NOVE linhas no detalhamento para QUATRO categorias — e o
+// cabeçalho declarando a maior como R$ 2.740,00 quando a maior é R$ 3.682,80.
+//
+// Pior: "Lenha" e "LENHA", separadas, ficaram pequenas demais e sumiram dentro
+// de "+ 2 outras categorias". O gasto existe no saldo e some da tela que
+// responde no que o dinheiro foi.
+//
+// A chave junta o que é a MESMA PALAVRA escrita diferente: caixa, acento e
+// espaço sobrando. Ela não junta "Mão obra" com "Mão de obra" — palavra a mais
+// é decisão de gente, e para isso existe a tela de mesclar.
+const chaveCategoria = txt => semAcento(txt).replace(/\s+/g, ' ').trim();
+// As categorias que o próprio aplicativo oferece, de todos os livros, lidas da
+// tela uma vez só. É a lista que diz qual grafia é a "de casa" quando duas
+// disputam o nome do grupo.
+let _oficiais = null;
+function categoriasOficiais() {
+  if (_oficiais) return _oficiais;
+  _oficiais = new Set();
+  ['cats-bov', 'cats-geral', 'cats-av'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) [...el.options].forEach(o => _oficiais.add(chaveCategoria(o.value)));
+  });
+  Object.keys(CLASSIF || {}).forEach(c => _oficiais.add(chaveCategoria(c)));
+  return _oficiais;
+}
+const ehCategoriaOficial = txt => categoriasOficiais().has(chaveCategoria(txt));
+// Toda categoria que já existe nos lançamentos, de todos os livros, com quantas
+// vezes foi usada. É daqui que sai tanto a grafia de gravar quanto a lista da
+// tela de mesclar.
+function categoriasEmUso() {
+  const uso = {};
+  LIVROS.forEach(b => arrLivro(b).forEach(t => {
+    const nome = (t.category || '').trim();
+    if (!nome) return;
+    const k = chaveCategoria(nome);
+    const g = uso[k] || (uso[k] = { chave: k, grafias: {}, n: 0, total: 0 });
+    g.grafias[nome] = (g.grafias[nome] || 0) + 1;
+    g.n++;
+    g.total += Number.isFinite(t.amount) ? t.amount : 0;
+  }));
+  return uso;
+}
+// Grava a grafia QUE JÁ EXISTE quando a digitada é a mesma palavra escrita
+// diferente. Digitar "LENHA" onde já há "Lenha" passa a gravar "Lenha", e a
+// duplicata não chega a nascer. Categoria nova entra como foi digitada:
+// inventar grafia não é trabalho desta função.
+function grafiaJaUsada(txt) {
+  const bruto = String(txt == null ? '' : txt).trim();
+  if (!bruto) return '';
+  const k = chaveCategoria(bruto);
+  const g = categoriasEmUso()[k];
+  if (!g) return bruto;
+  // A mais usada manda; empate vai para a da lista do aplicativo, depois para a
+  // que começa com maiúscula — os mesmos critérios do detalhamento, de
+  // propósito: duas regras de desempate diferentes fariam a tela mostrar um
+  // nome e o banco guardar outro.
+  return Object.keys(g.grafias).sort((a, b) =>
+    g.grafias[b] - g.grafias[a]
+    || (ehCategoriaOficial(b) ? 1 : 0) - (ehCategoriaOficial(a) ? 1 : 0)
+    || (/^[A-ZÀ-Ý]/.test(b) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a) ? 1 : 0)
+    || a.localeCompare(b, 'pt-BR'))[0];
+}
+// Agrupa lançamentos por sentido e por chave de categoria. A grafia mostrada é
+// a MAIS USADA do grupo: é a que o dono reconhece, e escolher pela contagem não
+// depende da ordem em que os lançamentos chegaram — empate desempata por
+// ordem alfabética, para a tela não trocar de nome entre duas aberturas.
+//
+// Mora numa função só porque o detalhamento aparece em três telas (Bovinos,
+// Aviários e Fazenda). Agrupar em três lugares é como dois deles passam a
+// discordar sem ninguém descobrir qual está certo.
+function agruparPorCategoria(lista) {
+  const grupos = {};
+  lista.forEach(t => {
+    const nome = t.category || 'Sem categoria';
+    const k = t.type + '|' + chaveCategoria(nome);
+    const g = grupos[k] || (grupos[k] = { tipo: t.type, total: 0, n: 0, grafias: {} });
+    g.total += Number.isFinite(t.amount) ? t.amount : 0;
+    g.n++;
+    g.grafias[nome] = (g.grafias[nome] || 0) + 1;
+  });
+  return Object.keys(grupos).map(k => {
+    const g = grupos[k];
+    // A ordem de desempate, do que mais importa para o que menos: a grafia que
+    // o dono mais usou; depois a que está na lista do próprio aplicativo;
+    // depois a que começa com maiúscula — "sal mineral" ganhava de "Sal
+    // mineral" só por ordem alfabética, e a tela ficava com cara de errado
+    // num número que estava certo. O alfabeto fica por último, só para a tela
+    // não trocar de nome entre duas aberturas.
+    const nome = Object.keys(g.grafias).sort((a, b) =>
+      g.grafias[b] - g.grafias[a]
+      || (ehCategoriaOficial(b) ? 1 : 0) - (ehCategoriaOficial(a) ? 1 : 0)
+      || (/^[A-ZÀ-Ý]/.test(b) ? 1 : 0) - (/^[A-ZÀ-Ý]/.test(a) ? 1 : 0)
+      || a.localeCompare(b, 'pt-BR'))[0];
+    return { chave: k, tipo: g.tipo, nome, total: g.total, n: g.n,
+             grafias: Object.keys(g.grafias) };
+  }).sort((a, b) => b.total - a.total);
+}
 // Tudo o que a linha mostra entra no que se procura, e mais o que ela esconde:
 // o valor escrito como aparece (1.234,50) e como foi digitado (1234.5), as duas
 // datas, a parcela e a atividade. Procurar "1234" ou "10/11" tem de achar.
@@ -3271,11 +3373,11 @@ function resumoFazenda(period, regime, termo, livros) {
   const recebimentos = noEscopo.flatMap(b => contasAReceber(arrLivro(b))
     .map(t => ({ t, livro: NOME_LIVRO[b], book: b })))
     .sort((a, b) => String(a.t.venc).localeCompare(String(b.t.venc)));
-  const categorias = Object.entries(tudo.reduce((acc, x) => {
-    const k = x.t.type + '|' + (x.t.category || 'Sem categoria');
-    acc[k] = (acc[k] || 0) + x.t.amount;
-    return acc;
-  }, {})).sort((a, b) => b[1] - a[1]);
+  // A MESMA função do detalhamento de Bovinos e Aviários. Era conta escrita
+  // duas vezes, e duas contas da mesma coisa é como uma delas passa a mentir
+  // sem ninguém descobrir qual: o consolidado podia separar o que a aba de
+  // origem já somava.
+  const categorias = agruparPorCategoria(tudo.map(x => x.t));
   return {
     n: tudo.length, receitas, custos, saldo: receitas - custos,
     atividades, classes, contas, categorias, recebimentos,
@@ -3424,20 +3526,23 @@ function renderFazenda() {
   // Categorias dos dois livros somadas, com o resto sempre declarado.
   const todas = R.categorias;
   const mostrar = todas.slice(0, 8), sobra = todas.slice(8);
-  const maxV = mostrar.length ? mostrar[0][1] : 1;
+  const maxV = mostrar.length ? mostrar[0].total : 1;
   // A maior categoria é o que se quer saber de relance; o resto é detalhe.
-  const topoFz = mostrar.length ? mostrar[0][0].split('|')[1] : '';
+  const topoFz = mostrar.length ? mostrar[0].nome : '';
   $('fz-cats').innerHTML = !mostrar.length ? '' : dobravel('fz-cats',
-    cabecaDobra('Por categoria', fmtRS(mostrar[0][1]),
+    cabecaDobra('Por categoria', fmtRS(mostrar[0].total),
       `maior: ${esc(topoFz)} · ${todas.length} no total`),
-    mostrar.map(([k, v]) => {
-      const [tp, cat] = k.split('|');
+    mostrar.map(g => {
+      const tp = g.tipo;
+      const aviso = g.grafias.length > 1
+        ? `<div class="cb-grafias mono">${g.grafias.length} grafias somadas: ${esc(g.grafias.join(' · '))}</div>` : '';
       return `<div class="cb-row">
-        <div class="cb-line"><span>${esc(cat)}</span><span class="value ${tp}">${tp === 'saida' ? '−' : '+'} ${fmtRS(v)}</span></div>
-        <div class="cb-bar"><div class="cb-fill ${tp}" style="width:${Math.max(4, v / maxV * 100)}%"></div></div>
+        <div class="cb-line"><span>${esc(g.nome)}</span><span class="value ${tp}">${tp === 'saida' ? '−' : '+'} ${fmtRS(g.total)}</span></div>
+        <div class="cb-bar"><div class="cb-fill ${tp}" style="width:${Math.max(4, g.total / maxV * 100)}%"></div></div>
+        ${aviso}
       </div>`;
     }).join('')
-    + (sobra.length ? `<div class="cb-resto mono">+ ${sobra.length} outra${sobra.length > 1 ? 's' : ''} categoria${sobra.length > 1 ? 's' : ''} · ${fmtRS(sobra.reduce((s, [, v]) => s + v, 0))}</div>` : ''));
+    + (sobra.length ? `<div class="cb-resto mono">+ ${sobra.length} outra${sobra.length > 1 ? 's' : ''} categoria${sobra.length > 1 ? 's' : ''} · ${fmtRS(sobra.reduce((s, g) => s + g.total, 0))}</div>` : ''));
   $('fz-cats').style.display = mostrar.length ? '' : 'none';
   $('fz-cats').classList.add('so-dobra');
 
@@ -4098,24 +4203,27 @@ function renderFin(book) {
       <div><div class="lbl">Entradas</div><div class="val in">${fmtRS(inn)}</div></div>
       <div><div class="lbl">Saídas</div><div class="val out">${fmtRS(out)}</div></div>
     </div>`;
-  const agg = {};
-  filtered.forEach(t => { const k = t.type + '|' + (t.category || 'Sem categoria'); agg[k] = (agg[k] || 0) + t.amount; });
-  const todasCats = Object.entries(agg).sort((a, b) => b[1] - a[1]);
+  const todasCats = agruparPorCategoria(filtered);
   const entries = todasCats.slice(0, 7);
   // Mostrar 7 e calar sobre o resto faz a soma das barras não bater com o
   // saldo, e quem lê conclui errado. O que sobra vira uma linha própria.
   const sobra = todasCats.slice(7);
-  const somaSobra = sobra.reduce((s, [, v]) => s + v, 0);
-  const maxV = entries.length ? entries[0][1] : 1;
+  const somaSobra = sobra.reduce((s, g) => s + g.total, 0);
+  const maxV = entries.length ? entries[0].total : 1;
   const catEl = isAv ? $('av-cats') : $('bfin-cats');
   catEl.innerHTML = !entries.length ? '' : dobravel('cats-' + book,
-    cabecaDobra('Por categoria', fmtRS(entries[0][1]),
-      `maior: ${esc(entries[0][0].split('|')[1])} · ${todasCats.length} no total`),
-    entries.map(([k, v]) => {
-    const [tp, cat] = k.split('|');
+    cabecaDobra('Por categoria', fmtRS(entries[0].total),
+      `maior: ${esc(entries[0].nome)} · ${todasCats.length} no total`),
+    entries.map(g => {
+    const tp = g.tipo;
+    // Grafia diferente da mesma categoria some da conta, mas não do aviso: sem
+    // isto, o dono veria o total certo e não saberia que há o que arrumar.
+    const aviso = g.grafias.length > 1
+      ? `<div class="cb-grafias mono">${g.grafias.length} grafias somadas: ${esc(g.grafias.join(' · '))}</div>` : '';
     return `<div class="cb-row">
-      <div class="cb-line"><span>${esc(cat)}</span><span class="value ${tp}">${tp === 'saida' ? '−' : '+'} ${fmtRS(v)}</span></div>
-      <div class="cb-bar"><div class="cb-fill ${tp}" style="width:${Math.max(4, v / maxV * 100)}%"></div></div>
+      <div class="cb-line"><span>${esc(g.nome)}</span><span class="value ${tp}">${tp === 'saida' ? '−' : '+'} ${fmtRS(g.total)}</span></div>
+      <div class="cb-bar"><div class="cb-fill ${tp}" style="width:${Math.max(4, g.total / maxV * 100)}%"></div></div>
+      ${aviso}
     </div>`;
   }).join('') + (sobra.length
     ? `<div class="cb-resto mono">+ ${sobra.length} outra${sobra.length > 1 ? 's' : ''} categoria${sobra.length > 1 ? 's' : ''} · ${fmtRS(somaSobra)}</div>`
@@ -4640,7 +4748,14 @@ $('form-transaction').addEventListener('submit', e => {
   const data = {
     date, amount,
     type: document.querySelector('input[name="t-type"]:checked').value,
-    category: $('t-category').value.trim(),
+    // A grafia é acertada ANTES de gravar, contra as que já existem.
+    //
+    // O campo é texto livre com sugestões, e tinha de ser: a fazenda inventa
+    // categoria que lista nenhuma prevê. O preço disso eram duas categorias no
+    // lugar de uma — "Lenha" e "LENHA" apareciam em linhas separadas, cada uma
+    // com um pedaço do gasto. Consertar a tela não basta: a duplicata continua
+    // nascendo a cada lançamento, e o backup leva as duas.
+    category: grafiaJaUsada($('t-category').value.trim()),
     notes: $('t-notes').value.trim()
   };
   const ehSaida = data.type === 'saida';
@@ -6124,11 +6239,14 @@ function exportRelatorio(qual) {
     'tem de ser igual ao MOVIMENTO DO PERÍODO');
 
   // ---- por categoria, cada uma do seu lado ----
-  R.categorias.forEach(([chave, v]) => {
-    const [tp, cat] = chave.split('|');
-    const ehEntrada = tp !== 'saida';
-    mov('Categoria', cat, ehEntrada ? v : null, ehEntrada ? null : v,
-      ehEntrada ? 'entrada' : 'saída');
+  // O arquivo do contador recebe a categoria JÁ SOMADA entre as grafias, e diz
+  // quais grafias entraram: sem isso ele receberia a mesma conta partida em
+  // linhas, e a conferência dele não fecharia com a tela do dono.
+  R.categorias.forEach(g => {
+    const ehEntrada = g.tipo !== 'saida';
+    mov('Categoria', g.nome, ehEntrada ? g.total : null, ehEntrada ? null : g.total,
+      (ehEntrada ? 'entrada' : 'saída')
+        + (g.grafias.length > 1 ? ' · grafias somadas: ' + g.grafias.join(' / ') : ''));
   });
   mov('Categoria', 'TOTAL das categorias', R.receitas, R.custos,
     'tem de ser igual ao MOVIMENTO DO PERÍODO');
@@ -7393,6 +7511,133 @@ function renderLimpeza() {
     !saem.length ? 'Nada a apagar' :
     `Apagar ${saem.length} ${saem.length === 1 ? 'animal' : 'animais'} e ${pesagensSaem} ${pesagensSaem === 1 ? 'pesagem' : 'pesagens'}`;
 }
+// ===== Juntar categorias repetidas =====
+//
+// O detalhamento já soma sozinho o que é a mesma palavra escrita diferente.
+// O que sobra — e é a maior parte do estrago nos dados do dono — são as que
+// diferem por PALAVRA: "Comissão leilao" × "Comissão de leilão", "Mão obra" ×
+// "Mão de obra", "Sal mineral" × "Sal mineral/suplemento". Nenhuma regra
+// automática pode juntar essas sem errar em outras: "Venda" e "Venda de boi"
+// têm a mesma cara e podem ser coisas diferentes. Quem decide é o dono.
+//
+// Esta tela NÃO APAGA NADA. Os lançamentos trocam de categoria e continuam
+// todos lá — o saldo da fazenda é exatamente o mesmo antes e depois.
+let mcMarcadas = new Set();
+// Duas categorias são SUGERIDAS como a mesma quando as palavras com peso são
+// as mesmas, ignorando os conectivos. É sugestão, não decisão: ela vem com as
+// caixas já marcadas e o dono desmarca o que não quiser.
+const SEM_PESO = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'com', 'para', 'por']);
+function palavrasDePeso(txt) {
+  return chaveCategoria(txt).split(/[\s/\-·,]+/).filter(p => p && !SEM_PESO.has(p)).sort();
+}
+function paresParecidos(chaves) {
+  const pares = [];
+  for (let i = 0; i < chaves.length; i++) {
+    for (let j = i + 1; j < chaves.length; j++) {
+      const a = palavrasDePeso(chaves[i]), b = palavrasDePeso(chaves[j]);
+      if (!a.length || !b.length) continue;
+      const iguais = a.length === b.length && a.every((p, k) => p === b[k]);
+      // Uma dentro da outra também conta: "sal mineral" vive dentro de "sal
+      // mineral/suplemento", que é o caso real do dono.
+      const dentro = a.length !== b.length
+        && (a.every(p => b.indexOf(p) >= 0) || b.every(p => a.indexOf(p) >= 0));
+      if (iguais || dentro) pares.push([chaves[i], chaves[j]]);
+    }
+  }
+  return pares;
+}
+function renderMesclar() {
+  const uso = categoriasEmUso();
+  const chaves = Object.keys(uso).sort((a, b) => uso[b].total - uso[a].total);
+  const nomeDe = k => Object.keys(uso[k].grafias)
+    .sort((x, y) => uso[k].grafias[y] - uso[k].grafias[x] || x.localeCompare(y, 'pt-BR'))[0];
+  const pares = paresParecidos(chaves);
+  $('mc-sugestoes').innerHTML = !pares.length ? ''
+    : `<p class="mc-sug mono">Parecidas, confira se são a mesma:</p>`
+      + pares.slice(0, 8).map(([a, b], i) =>
+        `<button type="button" class="btn-secondary mc-par" data-par="${i}">${esc(nomeDe(a))} + ${esc(nomeDe(b))}</button>`).join('');
+  $('mc-sugestoes').dataset.pares = JSON.stringify(pares.slice(0, 8));
+  $('mc-lista').innerHTML = chaves.map(k => {
+    const g = uso[k];
+    const grafias = Object.keys(g.grafias);
+    return `<label class="mc-linha">
+      <input type="checkbox" value="${esc(k)}"${mcMarcadas.has(k) ? ' checked' : ''} />
+      <span class="mc-nome">${esc(nomeDe(k))}</span>
+      <span class="mc-n mono">${g.n} lanç. · ${fmtRS(g.total)}</span>
+      ${grafias.length > 1 ? `<span class="mc-grafias mono">${esc(grafias.join(' · '))}</span>` : ''}
+    </label>`;
+  }).join('') || '<p class="est-nota mono">Nenhuma categoria lançada ainda.</p>';
+  const marcadas = chaves.filter(k => mcMarcadas.has(k));
+  const nLanc = marcadas.reduce((s, k) => s + uso[k].n, 0);
+  const total = marcadas.reduce((s, k) => s + uso[k].total, 0);
+  // O destino sai das grafias REALMENTE usadas nas marcadas: oferecer um nome
+  // que não existe seria inventar categoria no meio de um conserto.
+  const opcoes = marcadas.flatMap(k => Object.keys(uso[k].grafias));
+  const sel = $('mc-destino');
+  const antes = sel.value;
+  sel.innerHTML = opcoes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (opcoes.indexOf(antes) >= 0) sel.value = antes;
+  $('mc-resumo').innerHTML = marcadas.length < 2 ? ''
+    : `<p class="mc-resumo mono">${marcadas.length} categorias · <b>${nLanc} lançamento(s)</b> · ${fmtRS(total)}
+       <br>Nenhum é apagado: todos passam a contar na categoria escolhida.</p>`;
+  $('mc-aviso').hidden = marcadas.length < 2;
+  $('mc-confirm').disabled = marcadas.length < 2 || !sel.value;
+  $('mc-confirm').textContent = marcadas.length < 2 ? 'Juntar'
+    : `Juntar ${nLanc} lançamento(s)`;
+}
+$('menu-mesclar').addEventListener('click', () => {
+  closeAllM();
+  mcMarcadas = new Set();
+  renderMesclar();
+  openM('modal-mesclar');
+});
+$('mc-lista').addEventListener('change', e => {
+  const cx = e.target.closest('input[type="checkbox"]');
+  if (!cx) return;
+  cx.checked ? mcMarcadas.add(cx.value) : mcMarcadas.delete(cx.value);
+  renderMesclar();
+});
+$('mc-sugestoes').addEventListener('click', e => {
+  const b = e.target.closest('[data-par]');
+  if (!b) return;
+  const pares = JSON.parse($('mc-sugestoes').dataset.pares || '[]');
+  const par = pares[Number(b.dataset.par)];
+  if (!par) return;
+  mcMarcadas = new Set(par);
+  renderMesclar();
+});
+$('mc-destino').addEventListener('change', renderMesclar);
+$('mc-backup').addEventListener('click', () => $('menu-backup').click());
+$('mc-confirm').addEventListener('click', async () => {
+  const destino = $('mc-destino').value;
+  const alvos = new Set(mcMarcadas);
+  if (alvos.size < 2 || !destino) return;
+  const ops = [];
+  let n = 0;
+  LIVROS.forEach(b => arrLivro(b).forEach(t => {
+    const nome = (t.category || '').trim();
+    if (!nome || !alvos.has(chaveCategoria(nome))) return;
+    if (nome === destino) return;        // já está com o nome certo
+    t.category = destino;
+    ops.push({ col: colLivro(b), obj: t });
+    n++;
+  }));
+  if (!n) { toast('Nada a mudar — já estão todas com esse nome'); return; }
+  if (!confirm(`Juntar em "${destino}"?\n\n${n} lançamento(s) mudam de categoria.\n`
+    + 'Nenhum é apagado, e o saldo da fazenda não muda.')) return;
+  salvarEspelho();
+  render();
+  closeAllM();
+  try {
+    await batchWrite(ops);
+    toast(`${n} lançamento(s) agora em "${destino}"`);
+  } catch (e) {
+    // A tela já mostra o resultado; o que pode ter falhado é a nuvem. Dizer
+    // "deu certo" aqui seria a pior mentira possível: o outro aparelho
+    // continuaria com as categorias separadas e ninguém saberia por quê.
+    toast('Mudou aqui, mas a nuvem não confirmou — abra de novo com sinal');
+  }
+});
 $('menu-limpeza').addEventListener('click', () => {
   closeAllM();
   // Já vem marcado o que foi pedido no curral: o último dia de pesagem e o

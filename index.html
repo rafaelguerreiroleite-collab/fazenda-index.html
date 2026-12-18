@@ -915,6 +915,37 @@ BR002,15/01/2025,340,Bezerro,</pre>
   </div>
 </div>
 
+<!-- JUNTAR CATEGORIAS REPETIDAS.
+     A tela já soma as grafias que são a mesma palavra escrita diferente
+     ("Lenha" e "LENHA"). O que ela NÃO pode decidir sozinha é que "Mão obra" e
+     "Mão de obra" são a mesma coisa — palavra a mais é juízo de quem lançou.
+     Aqui o dono decide, e nenhum lançamento é apagado: eles trocam de
+     categoria e continuam todos lá. -->
+<div class="modal" id="modal-mesclar" hidden>
+  <div class="modal-content">
+    <header class="modal-header">
+      <h2>Juntar categorias repetidas</h2>
+      <button class="close-btn" data-close>×</button>
+    </header>
+    <div class="import-body">
+      <p>Marque as categorias que são <b>a mesma coisa</b> e escolha com qual nome elas ficam.
+         Nenhum lançamento é apagado — eles só passam a contar na categoria escolhida.</p>
+      <div id="mc-sugestoes"></div>
+      <label class="mono">Categorias em uso</label>
+      <div id="mc-lista"></div>
+      <div id="mc-resumo"></div>
+      <label class="mono" for="mc-destino">Ficam com o nome</label>
+      <select id="mc-destino"></select>
+      <button type="button" class="btn-secondary" id="mc-backup">💾 Baixar backup antes de juntar</button>
+      <p class="lm-aviso" id="mc-aviso" hidden>Vale para <b>todos os aparelhos</b>. Os lançamentos continuam todos lá — só mudam de categoria.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close>Cancelar</button>
+        <button type="button" class="btn-primary" id="mc-confirm" disabled>Juntar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="modal-limpeza" hidden>
   <div class="modal-content">
     <header class="modal-header">
@@ -1041,6 +1072,7 @@ BR002,15/01/2025,340,Bezerro,</pre>
       <button class="menu-item" id="menu-icone"><span>🏠</span> Arrumar o ícone da tela de início</button>
       <button class="menu-item" id="menu-atividades"><span>🌱</span> Atividades da fazenda</button>
       <button class="menu-item" id="menu-conferir"><span>🔍</span> <span id="menu-conferir-rot">Conferir valores já lançados</span></button>
+      <button class="menu-item" id="menu-mesclar"><span>🏷️</span> Juntar categorias repetidas</button>
       <button class="menu-item" id="menu-limpeza"><span>🧹</span> Limpeza: manter só os pesados num dia</button>
       <button class="menu-item" id="menu-backup"><span>💾</span> Backup completo (baixar tudo)</button>
       <button class="menu-item" id="menu-restore"><span>♻️</span> Restaurar backup</button>
