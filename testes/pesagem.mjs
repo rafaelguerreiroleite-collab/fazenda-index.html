@@ -652,6 +652,79 @@ export default async function () {
   t.conferir('e o peso com vírgula entra certo',
     comLetra.pesagens === 1 && comLetra.peso === 380.5, String(comLetra.peso));
 
+  // ---------- em qual campo o número está caindo ----------
+  //
+  // Relato do dono, com a foto da tela: "manter o retângulo branco em volta,
+  // que não parece que saiu da área". Com o fundo preto da identidade nova, os
+  // dois campos ficaram invisíveis — borda preta sobre preto — e o número
+  // aparecia solto, sem nada dizendo onde o dedo estava escrevendo.
+  //
+  // O contorno era marcado por :focus, e no curral isso não funciona: tocar
+  // numa tecla do teclado TIRA o foco do campo. O contorno sumia exatamente na
+  // hora de digitar.
+  //
+  // Conferido como PROPRIEDADE: o campo marcado tem de ser o mesmo que o
+  // teclado usa como destino. Contorno e destino são a mesma verdade, ou a
+  // tela aponta um lugar e o número cai em outro.
+  t.secao('o retângulo branco diz onde o número está caindo');
+  // O TOQUE TEM DE SER DE VERDADE.
+  //
+  // A primeira versão disto clicava a tecla por JavaScript, e passou com o
+  // defeito de volta no código: clique programático NÃO tira o foco do campo,
+  // então a marcação por :focus continuava certa no teste e errada no curral.
+  // Aqui o clique é do Playwright, que move o foco para o botão como o dedo
+  // move no aparelho.
+  // MEDE O QUE O OLHO VÊ, não a classe.
+  //
+  // A versão anterior disto lia a classe .wm-ativo — e teria passado mesmo se
+  // a regra de CSS fosse apagada inteira, porque a classe continuaria lá sem
+  // pintar nada. O que o dono pediu é o RETÂNGULO: então a conferência lê a
+  // cor da borda de cada campo e chama de marcado o que está claro.
+  const quem = `(() => {
+    const claro = e => {
+      const c = getComputedStyle(e).borderTopColor.match(/\\d+/g) || [0,0,0];
+      return (+c[0] + +c[1] + +c[2]) > 450;   // branco-ish contra o preto da tela
+    };
+    const campos = ['wm-ident', 'wm-peso'].map(id => document.getElementById(id));
+    return {
+      marcados: campos.filter(claro).map(e => e.id),
+      destino: wmCampo,
+      focoReal: document.activeElement ? document.activeElement.id : null
+    };
+  })()`;
+  await pagina.evaluate(() => { openWeighMode(); });
+  await pagina.waitForTimeout(200);
+  const aoAbrir = await pagina.evaluate(quem);
+  await pagina.click('.wm-teclado button:has-text("8")');
+  await pagina.waitForTimeout(120);
+  const digitando = await pagina.evaluate(quem);
+  await pagina.click('#wm-peso');
+  await pagina.waitForTimeout(120);
+  const noPeso = await pagina.evaluate(quem);
+  const marcado = { aoAbrir, digitando, noPeso,
+    valorBrinco: await pagina.evaluate(() => document.getElementById('wm-ident').value) };
+  t.conferir('ao abrir, o retângulo está no brinco',
+    marcado.aoAbrir.marcados.length === 1 && marcado.aoAbrir.marcados[0] === 'wm-ident',
+    JSON.stringify(marcado.aoAbrir));
+  // A que mais importa: tocar na tecla não pode apagar a marca.
+  // A que mais importa, e a que a versão anterior deste teste não conseguia
+  // fazer falhar: depois do toque REAL na tecla, o foco do navegador já saiu
+  // do campo — e a marca tem de continuar lá.
+  t.conferir('o toque na tecla tira o foco do campo, como no aparelho',
+    marcado.digitando.focoReal !== 'wm-ident', String(marcado.digitando.focoReal));
+  t.conferir('digitar no teclado NÃO apaga o retângulo',
+    marcado.digitando.marcados.length === 1
+      && marcado.digitando.marcados[0] === marcado.digitando.destino,
+    JSON.stringify(marcado.digitando));
+  t.conferir('e o número caiu no campo marcado',
+    marcado.valorBrinco === '8', marcado.valorBrinco);
+  t.conferir('mudando de campo, o retângulo acompanha',
+    marcado.noPeso.marcados.length === 1 && marcado.noPeso.marcados[0] === 'wm-peso'
+      && marcado.noPeso.destino === 'wm-peso', JSON.stringify(marcado.noPeso));
+  t.conferir('nunca há dois campos marcados ao mesmo tempo',
+    [marcado.aoAbrir, marcado.digitando, marcado.noPeso].every(x => x.marcados.length === 1),
+    'dois retângulos seriam duas respostas para a mesma pergunta');
+
   const falhas = t.fim(errosJS);
   await navegador.close(); await s.fechar();
   return falhas;

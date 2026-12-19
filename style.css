@@ -373,12 +373,33 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
 .wm-jejum-lbl { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; padding-bottom: 0.7rem; }
 .wm-jejum-lbl input { width: 1.2rem; height: 1.2rem; accent-color: var(--fundo); }
 .weigh-overlay label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--borda); margin: 0.9rem 0 0.3rem; }
+/* O CAMPO PRECISA PARECER UM CAMPO, E O ATIVO PRECISA SE DECLARAR.
+   Com o fundo preto da identidade nova, borda preta sobre fundo preto deixou
+   os dois campos invisíveis: o número aparecia solto na tela e nada dizia em
+   qual deles ele estava caindo. A borda apagada dá a caixa; a branca diz
+   onde o dedo está escrevendo. */
 .weigh-overlay input[type="text"], .weigh-overlay input[type="number"], .weigh-overlay input[type="date"] {
-  width: 100%; padding: 0.85rem; border: 2px solid var(--tinta); border-radius: 3px;
-  background: var(--tinta); color: var(--fundo); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  width: 100%; padding: 0.85rem; border: 2px solid #3a3a36; border-radius: 10px;
+  background: #15150f; color: var(--sobre-tinta); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 1.4rem; font-weight: 600; -webkit-appearance: none;
 }
-.weigh-overlay input:focus { outline: none; border-color: var(--fundo); }
+/* Marcado pelo estado do aplicativo, e não por :focus — tocar numa tecla do
+   teclado tira o foco do campo, e o contorno sumia na hora de digitar. */
+.weigh-overlay input.wm-ativo {
+  border-color: var(--sobre-tinta); background: #1e1e18;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.10);
+}
+/* A data não é escrita pelo teclado do curral — ela abre o seletor do
+   aparelho —, então não leva a marca .wm-ativo. Mas é campo, está na tela
+   preta e precisa dizer quando está em uso, como os outros 77 do aplicativo.
+   Achado varrendo TODOS os campos atrás do mesmo defeito do brinco e do peso:
+   era o único que sobrava. */
+.weigh-overlay input[type="date"]:focus {
+  border-color: var(--sobre-tinta);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.10);
+}
+.weigh-overlay input:focus { outline: none; }
+.weigh-overlay input::placeholder { color: #6b6b64; font-weight: 500; }
 /* Teclado do curral. Layout de calculadora (7-8-9 em cima) porque é o da
    balança e o de quem digita número o dia inteiro. Teclas altas: no brete o
    dedo está sujo, às vezes de luva, e errar a tecla custa uma pesagem errada

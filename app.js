@@ -5755,6 +5755,7 @@ function openWeighMode() {
   $('wm-previa').hidden = true;
   renderSessao();
   wmCampo = 'wm-ident';
+  pintarCampoAtivo();
   $('wm-virgula').disabled = true;
   $('weigh-mode').hidden = false;
   setTimeout(() => $('wm-ident').focus(), 100);
@@ -5827,10 +5828,31 @@ const porBrinco = cmpBrinco;
 // No iPadOS não havia como conseguir isso por atributo — ele só oferece a
 // régua inteira, com todos os símbolos e teclas pequenas.
 let wmCampo = 'wm-ident';
+// QUAL CAMPO ESTÁ RECEBENDO O QUE O DEDO DIGITA.
+//
+// Isto era marcado só por :focus do navegador. No curral não funciona: tocar
+// numa tecla do teclado TIRA o foco do campo, então o contorno sumia
+// exatamente na hora de digitar — e com o fundo preto da identidade nova, os
+// dois campos ficaram iguais, sem nada dizendo em qual o número está caindo.
+//
+// Relato do dono, com a foto da tela: "manter o retângulo branco em volta, que
+// não parece que saiu da área".
+//
+// Agora a marca sai do estado do PRÓPRIO aplicativo — wmCampo, que é quem o
+// teclado consulta para saber onde escrever. Contorno e destino passam a ser
+// a mesma verdade: se o retângulo está no brinco, é no brinco que o número
+// cai, sem depender de onde o navegador acha que está o foco.
+function pintarCampoAtivo() {
+  ['wm-ident', 'wm-peso'].forEach(id => {
+    const e = $(id);
+    if (e) e.classList.toggle('wm-ativo', id === wmCampo);
+  });
+}
 ['wm-ident', 'wm-peso'].forEach(id => $(id).addEventListener('focus', () => {
   wmCampo = id;
   // A vírgula só faz sentido no peso; no brinco ela só atrapalharia.
   $('wm-virgula').disabled = id !== 'wm-peso';
+  pintarCampoAtivo();
 }));
 // Escreve na POSIÇÃO DO CURSOR, não no fim: quem toca no meio do número para
 // corrigir um dígito espera que a correção caia ali.
