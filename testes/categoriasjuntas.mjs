@@ -300,6 +300,104 @@ export default async function () {
   t.conferir(`a soma dos grupos é a soma dos lançamentos, e nada se duplica — ${QTD} fazendas`,
     prop.erros === 0, prop.ex.join(' | '));
 
+  // ---------- 6. exemplo no campo tem de parecer exemplo ----------
+  //
+  // O Modo pesagem sugeria "292" no brinco e "415" no peso, em cinza. Numa
+  // auditoria do aplicativo em produção, os dois foram lidos como valor
+  // GRAVADO, e o relato chegou como "o campo veio pré-preenchido com 415 kg".
+  // Não vinha — mas 292 é um brinco real do rebanho e 415 kg é o dobro do peso
+  // médio dele, então o engano é do aplicativo, não de quem leu.
+  t.secao('6. o exemplo nos campos não pode passar por valor gravado');
+  const exemplos = await pagina.evaluate(() => ({
+    brinco: document.getElementById('wm-ident').placeholder,
+    peso: document.getElementById('wm-peso').placeholder,
+    valorBrinco: document.getElementById('wm-ident').value,
+    valorPeso: document.getElementById('wm-peso').value
+  }));
+  t.conferir('o exemplo do brinco se declara exemplo',
+    /^ex\.:/.test(exemplos.brinco), exemplos.brinco);
+  t.conferir('o exemplo do peso também',
+    /^ex\.:/.test(exemplos.peso), exemplos.peso);
+  t.conferir('e os campos continuam de fato vazios',
+    exemplos.valorBrinco === '' && exemplos.valorPeso === '',
+    `brinco "${exemplos.valorBrinco}" · peso "${exemplos.valorPeso}"`);
+
+  // ---------- 7. cada animal projetado pelo ritmo DELE ----------
+  //
+  // A previsão projetava os 168 com um GMD só, inclusive os que nunca tiveram
+  // ganho medido. Medido nos dados do dono: 91 com GMD próprio, 77 com uma
+  // pesagem só — 46% do rebanho —, e o valor saía R$ 510.590 contra R$ 507.919
+  // projetando cada um pelo ritmo dele. R$ 2.671 num número que decide venda.
+  //
+  // O cenário abaixo é construído para SEPARAR os dois métodos: janelas
+  // diferentes por animal e ritmos que não dão a média do rebanho. Com janela
+  // igual e média igual os dois dão o mesmo total, e o conferidor passaria sem
+  // conseguir distinguir as versões — foi o primeiro cenário que escrevi, e
+  // ele não provava nada.
+  t.secao('7. a previsão usa o ritmo de cada animal, e declara quantos');
+  const prev = await pagina.evaluate(() => {
+    const hoje = todayISO();
+    const d = n => { const x = new Date(hoje + 'T12:00'); x.setDate(x.getDate() - n); return x.toISOString().slice(0, 10); };
+    animals = []; weighings = [];
+    const casos = [
+      { ini: 160, fim: 70, p0: 200, p1: 290 },    // 1,000 kg/dia · janela 70
+      { ini: 150, fim: 20, p0: 200, p1: 232.5 },  // 0,250 kg/dia · janela 20
+      { ini: 120, fim: 55, p0: 200, p1: 248.75 }  // 0,750 kg/dia · janela 55
+    ];
+    casos.forEach((c, i) => {
+      animals.push({ id: 'p' + i, ident: 'P' + i });
+      weighings.push({ id: 'a' + i, animalId: 'p' + i, date: d(c.ini), weight: c.p0 });
+      weighings.push({ id: 'b' + i, animalId: 'p' + i, date: d(c.fim), weight: c.p1 });
+    });
+    for (let i = 0; i < 2; i++) {
+      animals.push({ id: 'u' + i, ident: 'U' + i });
+      weighings.push({ id: 'w' + i, animalId: 'u' + i, date: d(30 + i * 25), weight: 230 });
+    }
+    items = []; moves = []; bovT = []; avT = []; gerT = [];
+    settings.yield = 50;
+    custoParams = Object.assign({}, custoParams, { precoArroba: 400 });
+    $('bov-gmd-sim').value = '';
+    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    const vr = valorDoRebanho(NaN);
+    // O peso que CADA um deveria ter pelo ritmo dele — conta independente,
+    // escrita aqui, sem chamar a do aplicativo.
+    const dias = (a, b) => Math.round((Date.UTC(+b.slice(0,4), +b.slice(5,7)-1, +b.slice(8,10))
+      - Date.UTC(+a.slice(0,4), +a.slice(5,7)-1, +a.slice(8,10))) / 86400000);
+    let esperado = 0;
+    animals.forEach(a => {
+      const ws = wOf(a.id);
+      const ult = ws[ws.length - 1];
+      if (ws.length >= 2) {
+        const ant = ws[ws.length - 2];
+        const g = (ult.weight - ant.weight) / dias(ant.date, ult.date);
+        esperado += ult.weight + g * dias(ult.date, hoje);
+      } else esperado += ult.weight;
+    });
+    return { kgHoje: vr.kgHoje, kg: vr.kg, esperado, temProjecao: vr.temProjecao,
+      comProprio: vr.comProprio, peloRebanho: vr.peloRebanho, parados: vr.parados,
+      vao: vr.vao,
+      texto: document.getElementById('bov-valor').textContent.replace(/\s+/g, ' ') };
+  });
+  t.conferir('o peso de hoje é o de cada um pelo ritmo dele, somado',
+    Math.abs(prev.kgHoje - prev.esperado) < 0.01,
+    `${prev.kgHoje.toFixed(1)} vs ${prev.esperado.toFixed(1)}`);
+  t.conferir('e é diferente do que daria um GMD só para todos',
+    Math.abs(prev.kgHoje - prev.kg) > 1,
+    `balança ${prev.kg.toFixed(0)} kg · hoje ${prev.kgHoje.toFixed(0)} kg`);
+  t.conferir('a contagem declarada bate com o rebanho: 3 com ritmo próprio, 2 sem',
+    prev.comProprio === 3 && prev.parados === 2,
+    `${prev.comProprio} próprio · ${prev.peloRebanho} rebanho · ${prev.parados} parados`);
+  t.conferir('e a tela escreve essa contagem',
+    /3 animal\(is\) pelo próprio GMD/.test(prev.texto), prev.texto.slice(0, 220));
+  // Projetou tem de ser "o peso mudou", e não "existe um GMD do rebanho":
+  // amarrado ao GMD único, o bloco dizia "a última pesagem de cada um" com três
+  // animais já projetados, e mostrava 1.231 kg tendo calculado 1.348.
+  t.conferir('a tela assume que projetou, porque projetou mesmo',
+    prev.temProjecao === true && /estimado hoje/.test(prev.texto), prev.texto.slice(0, 160));
+  t.conferir('e o vão sai da projeção de verdade, não de um GMD que não existe',
+    prev.vao.min === 20 && prev.vao.max === 70,
+    `${prev.vao.min} a ${prev.vao.max} dias`);
+
   t.conferir('nenhum erro de JavaScript em todo o percurso',
     errosJS.length === 0, errosJS.slice(0, 3).join(' | '));
   const falhas = t.fim(errosJS);

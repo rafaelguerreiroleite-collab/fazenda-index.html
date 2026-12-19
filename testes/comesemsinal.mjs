@@ -279,7 +279,7 @@ const RETRATO = `window.retrato = () => {
       num(R.aPagarTotal), num(R.aReceberTotal), R.contas.length, R.recebimentos.length,
       Object.keys(R.classes).sort().map(c => c + '=' + num(R.classes[c])).join(','),
       R.atividades.map(a => a.nome + ':' + num(a.entrada) + ':' + num(a.saida) + ':' + a.n).join(','),
-      R.categorias.map(c => c[0] + '=' + num(c[1])).join(',')].join('|');
+      R.categorias.map(c => c.chave + '=' + num(c.total)).join(',')].join('|');
   });
   const porLivro = LIVROS.flatMap(b => REGIMES.map(r => {
     const R = resumoFazenda('all', r, '', [b]);

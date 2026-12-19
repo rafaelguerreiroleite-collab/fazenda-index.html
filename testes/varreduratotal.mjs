@@ -459,7 +459,7 @@ export default async function () {
             R.atividades.reduce((s2, x) => s2 + cent(x.entrada), 0) === rec
             && R.atividades.reduce((s2, x) => s2 + cent(x.saida), 0) === cus, regime + '/' + periodo);
           regra('as categorias somam o movimento',
-            R.categorias.reduce((s2, par) => s2 + cent(par[1]), 0) === rec + cus, regime + '/' + periodo);
+            R.categorias.reduce((s2, g) => s2 + cent(g.total), 0) === rec + cus, regime + '/' + periodo);
         }
       }
       const R0 = resumoFazenda('all', 'competencia', '', null);

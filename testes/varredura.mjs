@@ -374,7 +374,7 @@ export default async function () {
         Math.abs(R.categorias.reduce((s, [, v]) => s + v, 0) - R.movimento) < 1e-6,
         `${R.categorias.reduce((s, [, v]) => s + v, 0)} vs ${R.movimento}`);
       regra('Fazenda: categorias em ordem decrescente de valor',
-        R.categorias.every((c, k) => k === 0 || R.categorias[k - 1][1] >= c[1]), '');
+        R.categorias.every((c, k) => k === 0 || R.categorias[k - 1].total >= c.total), '');
       regra('Fazenda: a pagar soma as contas em aberto dos TRÊS livros',
         Math.abs(R.aPagarTotal - [bovT, avT, gerT].reduce((s, l) =>
           s + contasAPagar(l).reduce((x, t) => x + t.amount, 0), 0)) < 1e-6, String(R.aPagarTotal));

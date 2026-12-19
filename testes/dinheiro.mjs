@@ -327,8 +327,23 @@ export default async function () {
     String(auto.v.kgHoje));
   t.conferir('e o peso medido continua intacto ao lado dele',
     auto.v.kg === kgMedido, `${auto.v.kg} vs ${kgMedido}`);
-  t.conferir('a tela diz que o GMD foi MEDIDO, e entre quais pesagens',
-    /medido entre as duas últimas pesagens/.test(auto.corpo), auto.corpo.slice(0, 280));
+  // A BASE DECLARADA, ANIMAL POR ANIMAL.
+  //
+  // Antes a frase dizia só "GMD medido entre as duas últimas pesagens", e o
+  // número era de um GMD só para o rebanho inteiro. Numa auditoria dos dados
+  // reais apareceu o preço disso: 77 dos 168 animais — 46% — têm uma pesagem
+  // só e eram projetados pela média, sem nada na tela dizendo. O valor saía
+  // R$ 2.671 acima do que dá projetando cada um pelo ritmo dele.
+  //
+  // Agora cada um anda pelo próprio ritmo quando tem um, e a tela declara a
+  // CONTAGEM: quantos pelo próprio GMD e quantos pelo do rebanho. Conferido
+  // como propriedade — a frase tem de trazer o número de animais, não uma
+  // redação específica.
+  const contagemNaFrase = (auto.corpo.match(/(\d+) animal\(is\) pelo próprio GMD/) || [])[1];
+  t.conferir('a tela diz quantos animais andaram pelo PRÓPRIO ritmo medido',
+    Number(contagemNaFrase) === 12, auto.corpo.slice(0, 280));
+  t.conferir('e nenhum ficou pendurado na média, porque todos têm duas pesagens',
+    !/pelo GMD do rebanho/.test(auto.corpo), auto.corpo.slice(0, 200));
   // O VÃO, E NÃO UMA PONTA SÓ.
   //
   // Antes a frase dizia "25 dia(s) desde a última pesagem" — só a ponta mais

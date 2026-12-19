@@ -815,6 +815,37 @@ function gmdInfo(ws) {
   return { gmd: gmdBetween(pri, ult), misto: !mesmaCondicao(pri, ult) };
 }
 function gmdRecent(ws) { return ws.length >= 2 ? gmdBetween(ws[ws.length - 2], ws[ws.length - 1]) : null; }
+// O RITMO DE CADA ANIMAL, QUANDO ELE EXISTE — E O DO REBANHO QUANDO NÃO EXISTE.
+//
+// A projeção do valor do rebanho usava UM GMD para os 168, inclusive para os
+// que nunca tiveram ganho medido. Medido nos dados do dono: 91 animais têm GMD
+// próprio e 77 — 46% do rebanho — têm uma pesagem só. Projetar os 77 pelo
+// ritmo do rebanho é o certo; projetar os 91 também, tendo a balança deles, é
+// jogar fora medida para usar média. O desvio entre os animais é grande (de
+// −0,06 a 0,63), e a conta inteira ficava puxada pelo melhor intervalo
+// recente: R$ 510.590 contra R$ 507.919 usando o ritmo de cada um.
+//
+// Intervalo curto demais não vira ritmo: o enchimento do rúmen sozinho move
+// dezenas de quilos no mesmo dia, e é a mesma régua que a trava de digitação
+// já usa (DIAS_MIN_GMD). Abaixo dela o animal cai no ritmo do rebanho, que é
+// medido sobre a rodada inteira.
+//
+// E condição diferente — jejum contra cheio — fica de fora pelo mesmo motivo
+// que o comparativo do rebanho a deixa: ali a diferença é rúmen, não ganho.
+function gmdDoAnimal(a, gmdRebanho) {
+  const ws = wOf(a.id);
+  if (ws.length >= 2) {
+    const ant = ws[ws.length - 2], ult = ws[ws.length - 1];
+    const dias = daysBetween(ant.date, ult.date);
+    if (dias >= DIAS_MIN_GMD && mesmaCondicao(ant, ult)) {
+      const g = gmdBetween(ant, ult);
+      if (Number.isFinite(g)) return { gmd: g, origem: 'proprio' };
+    }
+  }
+  return Number.isFinite(gmdRebanho)
+    ? { gmd: gmdRebanho, origem: 'rebanho' }
+    : { gmd: null, origem: null };
+}
 const gmdCls = g => !Number.isFinite(g) ? '' : g < 0.4 ? 'gmd-low' : g < 0.8 ? 'gmd-mid' : g < 1.2 ? 'gmd-good' : 'gmd-great';
 
 // Projeção de peso a partir de um GMD informado à mão. Vive aqui, sozinha,
@@ -1191,37 +1222,72 @@ function valorDoRebanho(gmdSim) {
   // últimas pesagens. Não é palpite: é balança, com a disciplina do comparativo
   // — mesmos animais nas duas rodadas, mesma condição de jejum. O número
   // digitado continua mandando quando existe, porque aí é o dono simulando.
+  // CADA ANIMAL PELO RITMO DELE, QUANDO ELE TEM UM.
+  //
+  // Antes os 168 eram projetados por um GMD só. Medido nos dados do dono: 91
+  // têm ganho medido na própria balança e 77 têm uma pesagem só. Usar a média
+  // do rebanho nos 91 é jogar fora medida — e a conta ficava puxada para cima
+  // pelo melhor intervalo recente: R$ 510.590 contra R$ 507.919 com o ritmo de
+  // cada um, R$ 2.671 de diferença num número que decide venda.
+  //
+  // Com GMD DIGITADO nada disso vale: ali o dono está simulando "e se todos
+  // fizessem 0,400", e a resposta tem de ser sobre todos.
   const informado = Number.isFinite(gmdSim) ? gmdSim : null;
   const medido = informado == null ? gmdMedidoDoRebanho() : null;
   const gmd = informado != null ? informado : medido;
   const origemGmd = informado != null ? 'informado' : (medido != null ? 'medido' : null);
   let kg = 0, kgHoje = 0, n = 0;
+  // A base declarada, contada enquanto a conta é feita: quantos andaram pelo
+  // próprio ritmo e quantos pelo do rebanho. Número sem essa contagem é número
+  // que o dono não tem como conferir.
+  let comProprio = 0, peloRebanho = 0, parados = 0;
+  let vaoMin = null, vaoMax = null;
   ativos.forEach(a => {
     const ws = wOf(a.id);
     const ultima = ws.length ? ws[ws.length - 1] : null;
     if (!ultima || !Number.isFinite(ultima.weight) || ultima.weight <= 0) return;
     n++;
     kg += ultima.weight;
-    const p = projetar(a, gmd, hoje);
-    // Sem GMD nenhum — rebanho com uma pesagem só — hoje é a própria balança, e
-    // a tela diz por quê em vez de inventar um ritmo de ganho.
+    const q = informado != null
+      ? { gmd: informado, origem: 'informado' }
+      : gmdDoAnimal(a, medido);
+    if (q.origem === 'proprio') comProprio++;
+    else if (q.gmd != null) peloRebanho++;
+    else parados++;
+    const p = q.gmd != null ? projetar(a, q.gmd, hoje) : null;
+    // Sem GMD nenhum — rebanho com uma pesagem só e sem comparativo — hoje é a
+    // própria balança, e a tela diz por quê em vez de inventar um ritmo.
     kgHoje += p ? p.peso : ultima.weight;
+    // O VÃO SAI DAQUI, do mesmo laço que projeta.
+    //
+    // Antes vinha de vaosDaProjecao() com o GMD do rebanho. Com cada animal
+    // andando pelo próprio ritmo isso passou a mentir: num rebanho sem
+    // comparativo o GMD do rebanho é nulo, a função não projetava ninguém e
+    // devolvia vão vazio — enquanto TRÊS animais tinham sido projetados aqui.
+    // Medido: 1.348 kg calculados e 1.231 kg na tela, que ainda dizia "a
+    // última pesagem de cada um".
+    if (p) {
+      if (vaoMin == null || p.dias < vaoMin) vaoMin = p.dias;
+      if (vaoMax == null || p.dias > vaoMax) vaoMax = p.dias;
+    }
   });
   if (!n) return null;
-  // O vão sai da MESMA função que o cartão da estimativa usa. Antes eram duas
-  // contas, e elas discordavam na mesma tela: o cartão dizia 39 dias e este
-  // bloco dizia 100, para a mesma projeção.
-  const vao = vaosDaProjecao(ativos, gmd, hoje);
+  const vao = { min: vaoMin, max: vaoMax, n: comProprio + peloRebanho };
   const arrobas = arrobasDe(kg, settings.yield);
   const arrobasHoje = arrobasDe(kgHoje, settings.yield);
   return {
     preco, rend: settings.yield, n, semPeso: ativos.length - n, hoje,
     gmd, origemGmd, dias: vao.max || 0, vao,
+    comProprio, peloRebanho, parados,
     kg, arrobas, valor: preco == null ? null : arrobas * preco,
     // Vale para os dois lados: com GMD negativo — seca, por exemplo — a
     // estimativa cai, e o bloco tem de acompanhar em vez de fingir que o
     // rebanho parou no dia da balança.
-    temProjecao: gmd != null && kgHoje !== kg,
+    // PROJETOU OU NÃO PROJETOU é o peso de hoje ser diferente do da balança —
+    // e não existir um GMD único do rebanho. Amarrado ao GMD único, o bloco
+    // dizia "a última pesagem de cada um" com três animais já projetados pelo
+    // ritmo deles, e mostrava 1.231 kg tendo calculado 1.348.
+    temProjecao: kgHoje !== kg,
     kgHoje, arrobasHoje, valorHoje: preco == null ? null : arrobasHoje * preco,
     ganhoArrobas: arrobasHoje - arrobas,
     ganhoRS: preco == null ? null : (arrobasHoje - arrobas) * preco
@@ -2050,12 +2116,19 @@ function renderRebanho() {
         + `<div class="vr-base mono">${fmtN(vr.temProjecao ? vr.kgHoje : vr.kg, 0)} kg de peso vivo `
         + (vr.temProjecao
           ? `estimado hoje — projetado da última balança de cada um até ${fmtBR(vr.hoje)}, `
-            + `com GMD ${fmtN(vr.gmd, 3)} `
-            // De onde veio o GMD, sempre escrito: é a diferença entre um número
-            // que saiu da balança e um que o dono digitou para simular.
-            + (vr.origemGmd === 'medido'
-              ? 'medido entre as duas últimas pesagens' : 'que você informou acima')
-            + ' — '
+            + (vr.origemGmd === 'informado'
+              // Com GMD digitado é simulação: um ritmo para todos, e a tela diz
+              // isso em vez de deixar parecer medida.
+              ? `com GMD ${fmtN(vr.gmd, 3)} que você informou acima, igual para todos — `
+              // Sem GMD digitado, cada um anda pelo próprio ritmo quando tem um.
+              // A CONTAGEM é a parte que faltava: o número era puxado pela média
+              // do rebanho em quase metade do lote e nada na tela dizia isso.
+              : `com o ritmo medido de cada um — ${vr.comProprio} animal(is) pelo próprio GMD`
+                + (vr.peloRebanho
+                  ? `, ${vr.peloRebanho} pelo GMD do rebanho (${fmtN(vr.gmd, 3)}), por terem uma pesagem só`
+                  : '')
+                + (vr.parados ? `, ${vr.parados} parado(s) na balança por falta de ritmo medido` : '')
+                + ' — ')
           : '— a última pesagem de cada um — ')
         + `em ${vr.n} animal(is) · rendimento de carcaça ${fmtN(vr.rend, 0)}%</div>`
         // A ponte entre o medido e o estimado, com a subtração à vista: sem ela

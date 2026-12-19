@@ -94,7 +94,7 @@ export default async function () {
         // Atividade: a soma das atividades é o saldo.
         atividadesFecham: Math.abs(R.atividades.reduce((a, x) => a + x.entrada - x.saida, 0) - R.saldo) < 1e-9,
         // Categoria: a soma de todas as categorias é o movimento.
-        categoriasFecham: Math.abs(R.categorias.reduce((a, c) => a + c[1], 0) - R.movimento) < 1e-9,
+        categoriasFecham: Math.abs(R.categorias.reduce((a, c) => a + c.total, 0) - R.movimento) < 1e-9,
         semNaN: [R.receitas, R.custos, R.saldo, R.movimento].every(Number.isFinite)
       };
     });

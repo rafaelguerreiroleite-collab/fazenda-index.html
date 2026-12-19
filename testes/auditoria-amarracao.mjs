@@ -158,7 +158,7 @@ export default async function () {
         regra('receita da natureza é a receita do período',
           perto(R.classes['Receita'] || 0, R.receitas), r);
         // as categorias somam o movimento
-        const somaCat = R.categorias.reduce((x, c) => x + c[1], 0);
+        const somaCat = R.categorias.reduce((x, c) => x + c.total, 0);
         regra('a soma das categorias é o movimento do período',
           perto(somaCat, R.movimento), r + ': ' + somaCat + ' vs ' + R.movimento);
         // a pagar e a receber batem com as listas
