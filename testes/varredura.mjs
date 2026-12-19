@@ -371,8 +371,8 @@ export default async function () {
         Object.keys(R.classes).every(c => ['Receita', 'Custeio', 'Investimento'].includes(c)),
         Object.keys(R.classes).join(','));
       regra('Fazenda: as categorias somam o movimento do período',
-        Math.abs(R.categorias.reduce((s, [, v]) => s + v, 0) - R.movimento) < 1e-6,
-        `${R.categorias.reduce((s, [, v]) => s + v, 0)} vs ${R.movimento}`);
+        Math.abs(R.categorias.reduce((s, g) => s + g.total, 0) - R.movimento) < 1e-6,
+        `${R.categorias.reduce((s, g) => s + g.total, 0)} vs ${R.movimento}`);
       regra('Fazenda: categorias em ordem decrescente de valor',
         R.categorias.every((c, k) => k === 0 || R.categorias[k - 1].total >= c.total), '');
       regra('Fazenda: a pagar soma as contas em aberto dos TRÊS livros',
@@ -442,7 +442,7 @@ export default async function () {
       regra('caixa: os saldos por atividade somam o saldo da fazenda',
         Math.abs(Ccx.atividades.reduce((s, a) => s + a.saldo, 0) - Ccx.saldo) < 1e-6, '');
       regra('caixa: as categorias somam o movimento',
-        Math.abs(Ccx.categorias.reduce((s, [, v]) => s + v, 0) - Ccx.movimento) < 1e-6, '');
+        Math.abs(Ccx.categorias.reduce((s, g) => s + g.total, 0) - Ccx.movimento) < 1e-6, '');
       regra('caixa: nada de NaN em nenhum número',
         [Ccx.receitas, Ccx.custos, Ccx.saldo, Ccx.movimento, Ccx.aPagarTotal].every(Number.isFinite), '');
       regra('caixa: receitas e custos nunca negativos',
@@ -487,7 +487,7 @@ export default async function () {
       regra('agenda: os saldos por atividade somam o saldo da fazenda',
         Math.abs(Cvc.atividades.reduce((s, a) => s + a.saldo, 0) - Cvc.saldo) < 1e-6, '');
       regra('agenda: as categorias somam o movimento',
-        Math.abs(Cvc.categorias.reduce((s, [, v]) => s + v, 0) - Cvc.movimento) < 1e-6, '');
+        Math.abs(Cvc.categorias.reduce((s, g) => s + g.total, 0) - Cvc.movimento) < 1e-6, '');
       regra('agenda: nada de NaN em nenhum número',
         [Cvc.receitas, Cvc.custos, Cvc.saldo, Cvc.movimento, Cvc.aPagarTotal].every(Number.isFinite), '');
       regra('agenda: receitas e custos nunca negativos',
@@ -614,7 +614,7 @@ export default async function () {
       regra('busca: as atividades continuam somando o saldo',
         Math.abs(comBusca.atividades.reduce((s2, a) => s2 + a.saldo, 0) - comBusca.saldo) < 1e-6, '');
       regra('busca: as categorias continuam somando o movimento',
-        Math.abs(comBusca.categorias.reduce((s2, [, v]) => s2 + v, 0) - comBusca.movimento) < 1e-6, '');
+        Math.abs(comBusca.categorias.reduce((s2, g) => s2 + g.total, 0) - comBusca.movimento) < 1e-6, '');
       // A soma fecha: o que casou mais o que não casou é o total sem busca.
       // Se esta cair, algum lançamento está sendo contado duas vezes ou nenhuma.
       const naoCasou = LIVROS.flatMap(b2 => arrLivro(b2)

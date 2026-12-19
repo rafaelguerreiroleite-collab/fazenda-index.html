@@ -177,7 +177,7 @@ export default async function () {
       regra('as outras duas atividades ficam zeradas',
         R.atividades.filter(a => a.nome !== NOME_LIVRO[livro]).every(a => a.saldo === 0), ctx);
       regra('as categorias da Fazenda somam o movimento',
-        Math.abs(R.categorias.reduce((s2, [, v]) => s2 + v, 0) - R.movimento) < 0.011, ctx);
+        Math.abs(R.categorias.reduce((s2, g) => s2 + g.total, 0) - R.movimento) < 0.011, ctx);
       regra('a Fazenda não produz nenhum NaN',
         [R.receitas, R.custos, R.saldo, R.movimento, R.aPagarTotal].every(Number.isFinite), ctx);
 
