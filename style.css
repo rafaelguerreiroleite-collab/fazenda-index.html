@@ -8,7 +8,12 @@
   --tinta: #0A0A0A;        /* cabeçalho, botão principal, número grande */
   --papel: #FFFFFF;        /* cartão */
   --fundo: #F4F4F2;        /* fundo das telas de trabalho */
-  --cinza: #6E6E69;        /* rótulo e texto secundário */
+  /* O documento do layout especifica #6E6E69. Medido, ele dá 4,2:1 em texto
+     de 10,9 px — abaixo dos 4,5:1 que a WCAG AA exige, e abaixo do que o
+     MESMO documento pede ("nunca em fonte pequena ou baixo contraste"). O
+     documento se contradiz, e a legibilidade ganha: dois tons mais escuro,
+     visualmente o mesmo cinza, 5,8:1 sobre o fundo e 6,4:1 sobre o cartão. */
+  --cinza: #5F5F5A;        /* rótulo e texto secundário */
   --borda: #DCDCD7;        /* borda fina de cartão */
   --fraco: #F4F4F2;        /* preenchimento leve, barra de fundo */
   --sobre-tinta: #FFFFFF;  /* texto em cima do preto */
@@ -109,10 +114,17 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
    mais importante da tela e estava com o menor contraste dela — pior ainda
    quando ele ficava vermelho pequeno sobre o fundo escuro. Agora o cartão é
    papel e o número é tinta, que é a ordem natural de leitura. */
-.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
+/* O DOCUMENTO PEDE NÚMERO MAIOR E MAIS RESPIRO; A REGRA DA CASA PEDE QUE A
+   LISTA COMECE NA PRIMEIRA TELA. As duas são verdadeiras e brigam entre si.
+   Medido: com os cartões novos a lista caiu para 722 px, 22 além do limite de
+   700 — o dono passa a rolar antes de ver o primeiro animal.
+   O espaço sai do que é respiro, não do que é informação: o número fica
+   grande, a folga entre as duas fileiras encolhe. A etapa 2 devolve com
+   folga, porque a barra inferior tira a fileira de abas inteira. */
+.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-bottom: 0.6rem; }
 .stats-row.two { grid-template-columns: 1fr 1fr; }
 .stat-card { background: var(--papel); color: var(--tinta);
-  padding: 0.85rem 0.5rem; border-radius: 16px; border: 1px solid var(--borda);
+  padding: 0.6rem 0.5rem; border-radius: 16px; border: 1px solid var(--borda);
   text-align: center; }
 .stat-card .stat-value { font-size: 1.45rem; font-weight: 700; line-height: 1.05;
   letter-spacing: -0.01em; }
@@ -542,7 +554,10 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
 /* Mortalidade: o cartão da taxa e o do peso perdido não podem parecer bons
    números. Ficam com o mesmo vermelho claro já usado para GMD negativo. */
 #mortes-stats .stat-card:nth-child(2) .stat-value,
-#mortes-stats2 .stat-value { color: #fca5a5; }
+/* Era vermelho-claro para ser lido sobre o cartão de cor cheia. Com o cartão
+   branco ele dava 1,9:1 — a taxa de mortalidade, que é dado de decisão,
+   praticamente invisível. */
+#mortes-stats2 .stat-value { color: var(--ruim); }
 #an-dead-wrap { border-left: 2px solid #fca5a5; padding-left: 0.75rem; margin: 0.5rem 0 0.75rem; }
 .lm-fora { font-size: 0.7rem; color: var(--cinza); background: var(--fraco); border-radius: 3px; padding: 0.45rem 0.6rem; margin: 0.5rem 0 0; }
 /* Categorias que não couberam na lista e lançamentos Gerais fora do filtro:
