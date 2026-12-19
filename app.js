@@ -2015,6 +2015,10 @@ function render() {
   } else if (tab === 'aviarios') { renderFin('av'); }
   else { renderFazenda(); }
   posicionarResultados();
+  // A barra acende junto com a tela, no mesmo render: pintar em outro lugar
+  // seria o jeito de ela ficar acesa na posição errada depois de uma troca
+  // feita por fora dela.
+  pintarBarra();
   renderLembrete();
   // O selo do ícone acompanha o que a tela acabou de desenhar: quem abre o
   // aplicativo e paga uma conta vê o número do ícone cair junto.
@@ -7818,6 +7822,95 @@ $('set-yield').addEventListener('change', e => {
 });
 
 // ===== Navegação global =====
+// ===== Barra de baixo =====
+//
+// A fileira de abas de Bovinos rolava de lado e escondia Financeiro e Custos
+// fora da tela — sem pista nenhuma de que existiam. A barra põe as cinco
+// posições que o polegar alcança em lugar fixo, e PESAGEM no meio, porque é a
+// que se usa de pé no curral, com uma mão só segurando o celular.
+//
+// Ela NÃO é um estado novo: cada botão mexe nas MESMAS variáveis que as abas
+// de topo sempre mexeram. Dois caminhos para o mesmo lugar, um estado só —
+// dois estados seria como as duas navegações passariam a discordar.
+function irPara(destino) {
+  if (destino === 'pesagem') { closeAllM(); openWeighMode(); return; }
+  if (destino === 'financeiro') { abrirEscolhaFinanceiro(); return; }
+  if (destino === 'mais') { closeAllM(); openM('modal-mais'); return; }
+  closeAllM();
+  tab = 'bovinos'; seg = destino;
+  detailAnimal = null; detailItem = null;
+  render();
+}
+// Qual posição da barra está acesa. O Financeiro acende para QUALQUER livro —
+// Aviários, Geral, atividade ou o consolidado —, porque é por ele que se chega
+// a todos eles; acender nada enquanto a pessoa está no Aviários faria a barra
+// parecer desligada da tela que está na frente dela.
+function pintarBarra() {
+  const atual = tab !== 'bovinos' ? 'financeiro'
+    : seg === 'financeiro' ? 'financeiro'
+    : seg === 'estoque' ? 'estoque'
+    : seg === 'rebanho' ? 'rebanho'
+    : 'mais';
+  document.querySelectorAll('.barra-item').forEach(b =>
+    b.classList.toggle('ativo', b.dataset.ir === atual));
+}
+// O saldo de cada livro ao lado do nome: escolher às cegas e descobrir depois
+// é um toque desperdiçado, e no celular todo toque custa.
+// Zero não é verde. Verde é lucro, vermelho é prejuízo, e um livro parado em
+// R$ 0,00 não é nem um nem outro — pintá-lo de verde seria afirmar o que não
+// aconteceu, que é a mesma regra do "—" em vez de zero nas outras telas.
+function abrirEscolhaFinanceiro() {
+  const regime = regimeAtual();
+  const linha = (id, nome, nota, saldo) =>
+    `<button type="button" class="folha-item" data-fin="${esc(id)}">
+       <span class="folha-nome">${esc(nome)}</span>
+       <span class="folha-nota">${esc(nota)}</span>
+       <span class="folha-saldo ${saldo < -0.005 ? 'neg' : saldo > 0.005 ? 'pos' : ''}">${fmtRS(saldo)}</span>
+     </button>`;
+  const saldoDe = lista => lista.reduce((s, t) => {
+    if (!Number.isFinite(t.amount) || dataDoRegime(t, regime) == null) return s;
+    return s + (t.type === 'entrada' ? t.amount : -t.amount);
+  }, 0);
+  const partes = LIVROS.map(b => linha('livro:' + b, NOME_LIVRO[b] || b,
+    b === 'bov' ? 'gado, pasto, sal, sanidade'
+      : b === 'av' ? 'aviários'
+      : b === 'ger' ? 'o que não é de uma atividade só'
+      : 'atividade criada por você',
+    saldoDe(arrLivro(b))));
+  partes.push(linha('fazenda', 'Fazenda inteira', 'tudo somado, todos os livros',
+    saldoDe(LIVROS.flatMap(b => arrLivro(b)))));
+  $('fin-escolhas').innerHTML = partes.join('');
+  closeAllM();
+  openM('modal-financeiro');
+}
+$('fin-escolhas').addEventListener('click', e => {
+  const b = e.target.closest('[data-fin]');
+  if (!b) return;
+  const alvo = b.dataset.fin;
+  closeAllM();
+  if (alvo === 'fazenda') { tab = 'fazenda'; }
+  else {
+    const livro = alvo.slice(6);
+    if (livro === 'av') { tab = 'aviarios'; }
+    // Geral e as atividades não têm aba própria: vivem dentro da Fazenda, que
+    // é onde a lista mostra os três livros com o nome de cada um na linha.
+    else if (livro === 'bov') { tab = 'bovinos'; seg = 'financeiro'; }
+    else { tab = 'fazenda'; }
+  }
+  detailAnimal = null; detailItem = null;
+  render();
+});
+$('modal-mais').addEventListener('click', e => {
+  const b = e.target.closest('[data-mais]');
+  if (!b) return;
+  closeAllM();
+  if (b.dataset.mais === 'menu') { $('btn-menu').click(); return; }
+  tab = 'bovinos'; seg = b.dataset.mais;
+  detailAnimal = null; detailItem = null;
+  render();
+});
+document.querySelectorAll('.barra [data-ir]').forEach(b =>
+  b.addEventListener('click', () => irPara(b.dataset.ir)));
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { tab = t.dataset.view; render(); }));
 document.querySelectorAll('#bov-segs .seg').forEach(s => s.addEventListener('click', () => { seg = s.dataset.seg; detailAnimal = null; detailItem = null; render(); }));
 document.querySelectorAll('.back-btn').forEach(b => b.addEventListener('click', () => {

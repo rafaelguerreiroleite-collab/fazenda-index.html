@@ -96,6 +96,10 @@
 
 <div class="lembrete" id="lembrete" hidden></div>
 
+<!-- As abas de topo continuam existindo e continuam mandando no estado. No
+     celular elas saem de vista: quem navega é a barra de baixo, que alcança o
+     dedo sem a mão trocar de posição. Na tela larga elas voltam, porque ali
+     cabem inteiras e o dedo não é o problema. -->
 <nav class="tabs">
   <button class="tab active" data-view="bovinos">Bovinos</button>
   <button class="tab" data-view="aviarios">Aviários</button>
@@ -931,6 +935,55 @@ BR002,15/01/2025,340,Bezerro,</pre>
      "Mão de obra" são a mesma coisa — palavra a mais é juízo de quem lançou.
      Aqui o dono decide, e nenhum lançamento é apagado: eles trocam de
      categoria e continuam todos lá. -->
+<!-- ESCOLHER O LIVRO DO FINANCEIRO.
+     A barra tem um botão só e os livros são muitos: Bovinos, Aviários, Geral,
+     cada atividade que o dono criar, e o consolidado da fazenda inteira. Um
+     botão que abrisse direto um deles esconderia os outros; esta folha mostra
+     todos, com o saldo de cada um ao lado, e nada fica atrás de adivinhação. -->
+<div class="modal" id="modal-financeiro" hidden>
+  <div class="modal-content">
+    <header class="modal-header">
+      <h2>Financeiro</h2>
+      <button class="close-btn" data-close>×</button>
+    </header>
+    <div class="import-body">
+      <div id="fin-escolhas" class="folha-lista"></div>
+    </div>
+  </div>
+</div>
+
+<!-- O QUE NÃO COUBE NA BARRA.
+     Cinco posições é o que o polegar alcança sem a mão se recolocar. O resto
+     mora aqui, e nada foi removido: as telas são as mesmas, mudou só por onde
+     se chega nelas. -->
+<div class="modal" id="modal-mais" hidden>
+  <div class="modal-content">
+    <header class="modal-header">
+      <h2>Mais</h2>
+      <button class="close-btn" data-close>×</button>
+    </header>
+    <div class="import-body">
+      <div class="folha-lista">
+        <button type="button" class="folha-item" data-mais="compras">
+          <span class="folha-nome">Compras</span>
+          <span class="folha-nota">entrada de gado — cabeças que chegaram</span></button>
+        <button type="button" class="folha-item" data-mais="vendidas">
+          <span class="folha-nome">Vendidas</span>
+          <span class="folha-nota">quem saiu, por quanto</span></button>
+        <button type="button" class="folha-item" data-mais="mortes">
+          <span class="folha-nome">Mortalidade</span>
+          <span class="folha-nota">baixas e causas</span></button>
+        <button type="button" class="folha-item" data-mais="custos">
+          <span class="folha-nome">Custos</span>
+          <span class="folha-nota">custo da arroba e simulação de venda</span></button>
+        <button type="button" class="folha-item" data-mais="menu">
+          <span class="folha-nome">Ajustes e exportações</span>
+          <span class="folha-nota">backup, relatórios, código da fazenda</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="modal-mesclar" hidden>
   <div class="modal-content">
     <header class="modal-header">
@@ -1162,6 +1215,25 @@ BR002,15/01/2025,340,Bezerro,</pre>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<!-- BARRA DE BAIXO.
+     A fileira de abas de Bovinos rolava de lado e escondia Financeiro e
+     Custos fora da tela, sem pista nenhuma de que existiam. Aqui as cinco
+     posições que o polegar alcança ficam fixas, e PESAGEM é a do meio porque
+     é a que se usa no curral, de pé, com uma mão só segurando o celular. -->
+<nav class="barra" id="barra" aria-label="Navegação">
+  <button type="button" class="barra-item" data-ir="rebanho">
+    <span class="barra-ponto"></span><span class="barra-rot">Rebanho</span></button>
+  <button type="button" class="barra-item" data-ir="financeiro">
+    <span class="barra-ponto"></span><span class="barra-rot">Financeiro</span></button>
+  <button type="button" class="barra-pesagem" data-ir="pesagem" aria-label="Modo pesagem">
+    <span class="barra-balanca" aria-hidden="true">⚖</span>
+    <span class="barra-rot">PESAGEM</span></button>
+  <button type="button" class="barra-item" data-ir="estoque">
+    <span class="barra-ponto"></span><span class="barra-rot">Estoque</span></button>
+  <button type="button" class="barra-item" data-ir="mais">
+    <span class="barra-ponto"></span><span class="barra-rot">Mais</span></button>
+</nav>
+
 <script src="app.js?v=89"></script>
 </body>
 </html>
