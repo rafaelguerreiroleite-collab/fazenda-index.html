@@ -57,7 +57,7 @@ export default async function () {
       category: 'Venda de gado', notes: '292', lock: 'animal',
       anexos: [{ id: 'nf1', nome: 'nota.pdf', tipo: 'application/pdf' }] }];
     anexoCache.set('nf1', 'data:application/pdf;base64,AAA');
-    recomputarLivros(); tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    recomputarLivros(); tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
   })()`;
   const sobrou = `(function () {
     return { nota: anexoCache.has('nf1'), lanc: bovT.length, animais: animals.length };

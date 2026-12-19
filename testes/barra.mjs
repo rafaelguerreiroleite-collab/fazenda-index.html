@@ -44,8 +44,11 @@ export default async function () {
     ${MONTAR}
     return [...document.querySelectorAll('.barra [data-ir]')].map(b => b.dataset.ir);
   })()`);
-  t.conferir('a barra tem as cinco posições, na ordem combinada',
-    posicoes.join(',') === 'rebanho,financeiro,pesagem,estoque,mais',
+  // Seis posições, por decisão do dono: o Resumo entrou e nada saiu para
+  // "Mais". O custo aceito é o botão redondo não ficar no centro exato — e
+  // está escrito aqui para ninguém "consertar" isso achando que foi descuido.
+  t.conferir('a barra tem as seis posições, na ordem combinada',
+    posicoes.join(',') === 'home,rebanho,financeiro,pesagem,estoque,mais',
     posicoes.join(','));
 
   const leva = await pagina.evaluate(`(function () {

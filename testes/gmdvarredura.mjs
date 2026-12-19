@@ -356,7 +356,7 @@ export default async function () {
         }
       }
       recomputarLivros();
-      tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
       document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
 
       const ge = gmdGeralRebanho();

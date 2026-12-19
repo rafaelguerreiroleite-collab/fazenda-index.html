@@ -177,7 +177,7 @@ export default async function () {
       { id: 'w4', animalId: 'a2', date: '2026-04-01', weight: 295 }
     ];
     bovT = []; avT = []; gerT = []; items = []; moves = [];
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
     out.visivel = !$('bov-gmd-mes').hidden;
     out.texto = $('bov-gmd-mes-lista').innerText.replace(/\n/g, ' | ');
@@ -324,7 +324,7 @@ export default async function () {
   t.secao('na tela, sem tirar o que já havia');
   const telaP = await pagina.evaluate(() => {
     const out = {};
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
     out.visivel = !$('bov-gmd-pes').hidden;
     out.cabeca = $('bov-gmd-geral').innerText.replace(/\n/g, ' | ');

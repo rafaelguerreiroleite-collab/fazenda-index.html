@@ -58,7 +58,7 @@ export default async function () {
     bovT = []; avT = []; gerT = []; items = []; moves = [];
     const medir = v => {
       $('set-yield').value = String(v); $('set-yield').dispatchEvent(new Event('change'));
-      tab = 'bovinos'; seg = 'rebanho'; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
       return arrobasDe(450, settings.yield);
     };
     return { a50: medir(50), a60: medir(60) };

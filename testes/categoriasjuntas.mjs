@@ -357,7 +357,7 @@ export default async function () {
     settings.yield = 50;
     custoParams = Object.assign({}, custoParams, { precoArroba: 400 });
     $('bov-gmd-sim').value = '';
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     const vr = valorDoRebanho(NaN);
     // O peso que CADA um deveria ter pelo ritmo dele — conta independente,
     // escrita aqui, sem chamar a do aplicativo.

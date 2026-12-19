@@ -45,7 +45,7 @@ const MONTAR = () => {
     { id: 'm3', itemId: 'i3', type: 'saida', qty: 40, date: '2026-06-02' }
   ];
   bovT = []; avT = []; gerT = [];
-  tab = 'bovinos'; seg = 'rebanho'; render();
+  tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
 };
 
 async function digitar(pagina, id, texto) {

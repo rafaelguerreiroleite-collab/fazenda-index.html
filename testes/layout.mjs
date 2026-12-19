@@ -66,7 +66,7 @@ export default async function () {
         return r;
       };
       const out = {};
-      tab = 'bovinos'; seg = 'rebanho'; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
       out.rebanho = medir('bov-rebanho', ['animal-list']);
       seg = 'financeiro'; render();
       out.financeiro = medir('bov-fin', ['bfin-list']);
@@ -110,7 +110,7 @@ export default async function () {
         altFechado, altAberto,
         recolheu: altFechado < 80 && altAberto > altFechado };
     };
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     out.est = ler('bov-est-dobra');
     out.gmdPes = ler('bov-gmd-pes');
     out.gmdMes = ler('bov-gmd-mes');
@@ -205,7 +205,7 @@ export default async function () {
       out.temPagar = !!document.querySelector('#fz-apagar .ap-pagar');
       out.categorias = document.querySelectorAll('#fz-cats .cb-row').length;
       out.atividades = document.querySelectorAll('#fz-atividades .fz-card').length;
-      tab = 'bovinos'; seg = 'rebanho'; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
       document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
       out.mesLinhas = document.querySelectorAll('#bov-gmd-mes .gm-linha').length;
       out.pesLinhas = document.querySelectorAll('#bov-gmd-pes .gm-linha').length;
@@ -250,7 +250,7 @@ export default async function () {
         && a.offsetLeft + a.offsetWidth <= f.scrollLeft + f.clientWidth + 1;
     };
     const out = {};
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     out.naoCabe = f.scrollWidth > f.clientWidth;
     out.sombraNoInicio = env.classList.contains('tem-mais');
     out.primeiroVisivel = dentro();
@@ -260,11 +260,11 @@ export default async function () {
     out.rolou = f.scrollLeft > 0;
     out.sombraNoFim = env.classList.contains('tem-mais');
     // e voltar ao primeiro traz de volta
-    seg = 'rebanho'; render();
+    tab = 'bovinos'; seg = 'rebanho'; render();
     out.voltouVisivel = dentro();
     out.sombraDeVolta = env.classList.contains('tem-mais');
     // arrastar à mão e redesenhar não pode puxar a linha de volta
-    seg = 'rebanho'; render();
+    tab = 'bovinos'; seg = 'rebanho'; render();
     f.scrollLeft = 80;
     render();
     out.respeitaArrasto = f.scrollLeft === 80;

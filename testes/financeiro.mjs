@@ -428,7 +428,7 @@ export default async function () {
   t.secao('venda de animal lançada no financeiro');
   const venda = await pagina.evaluate(() => {
     animals = []; weighings = []; bovT = []; moves = []; items = [];
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     openAnimal();
     $('an-ident').value = '777';
     $('an-sold').checked = true; $('an-sold').dispatchEvent(new Event('change', { bubbles: true }));

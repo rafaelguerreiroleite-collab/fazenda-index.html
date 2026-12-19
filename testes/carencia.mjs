@@ -43,7 +43,7 @@ const MONTAR = () => {
     { id: 'a8', ident: 'BR008', cat: 'Boi', manejoData: '2026-09-28', manejoMedicamento: 'Vacina aftosa' }
   ];
   weighings = []; bovT = []; avT = []; gerT = [];
-  tab = 'bovinos'; seg = 'rebanho'; render();
+  tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
 };
 
 export default async function () {
@@ -123,7 +123,7 @@ export default async function () {
       // Terramicina, 21 dias, aplicada há 5: bloqueado
       { id: 'a7', ident: 'BR007', cat: 'Boi', manejoData: somarDias(todayISO(), -5), manejoMedicamento: 'terramicina' }
     ];
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
   };
   await pagina.evaluate(`(${MONTAR_TELA.toString()})()`);
   t.secao('aparece onde a pergunta é feita');

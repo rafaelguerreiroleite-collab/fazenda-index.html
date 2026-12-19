@@ -47,7 +47,7 @@ export default async function () {
       { id: 'b2', animalId: 'b', date: '2026-10-01', weight: 452, jejum: false }
     ];
     bovT = []; avT = []; gerT = []; items = []; moves = [];
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     const naLista = ${naLista.toString()};
     const ge = gmdGeralRebanho();
     const cartao = ($('bov-stats').innerText.match(/([\\d,]+)\\s*\\n*GMD MÉDIO/i) || [])[1]
@@ -92,7 +92,7 @@ export default async function () {
       weighings.push({ id: 'w' + i, animalId: 'x' + i, date: '2026-09-10', weight: 450, jejum: false });
     }
     settings.yield = 52;
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     const cartoes = $('bov-stats').innerText.replace(/\n+/g, ' | ');
     return { cartoes, nota: $('bov-gmd-nota').hidden ? '' : $('bov-gmd-nota').textContent,
       // o total mostrado é o dos SEIS pesados

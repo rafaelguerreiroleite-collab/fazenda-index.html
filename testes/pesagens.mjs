@@ -50,7 +50,7 @@ export default async function () {
     extraT = {}; atividades = [];
     settings.yield = 50;
     pendentes = []; guardarFila();
-    recomputarLivros(); tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    recomputarLivros(); tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     document.getElementById('toast').hidden = true;
   })()`;
 
@@ -154,7 +154,7 @@ export default async function () {
       .find(x => x.querySelector('.stat-label').textContent === rot);
       return e ? e.querySelector('.stat-value').textContent.trim() : null; };
     // cartões do rebanho
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     const mediaCartao = cartao('#bov-stats', 'Média em @');
     const totalCartao = cartao('#bov-stats', 'Total do rebanho');
     // ficha do animal
@@ -167,7 +167,7 @@ export default async function () {
     const mortCartao = cartao('#mortes-stats2', 'Arrobas perdidas');
     const mortLinha = document.querySelector('#mortes-list .item-side .aux').textContent.trim();
     // prévia do curral
-    seg = 'rebanho'; render();
+    tab = 'bovinos'; seg = 'rebanho'; render();
     openWeighMode();
     document.getElementById('wm-ident').value = '292';
     document.getElementById('wm-peso').value = '260';
@@ -210,14 +210,14 @@ export default async function () {
       return e ? lerArroba(e.querySelector('.stat-value').textContent) : null; };
     const medir = r => {
       settings.yield = r;
-      tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
       const total = cartao('Total do rebanho');
       detailAnimal = 'a1'; render();
       const ficha = lerArroba((document.querySelector('#animal-header .meta').textContent
         .match(/~([\\d.,]+) @/) || [])[1]);
       detailAnimal = null; seg = 'mortes'; render();
       const morte = lerArroba(document.querySelector('#mortes-list .item-side .aux').textContent);
-      seg = 'rebanho'; render();
+      tab = 'bovinos'; seg = 'rebanho'; render();
       return { total, ficha, morte };
     };
     const a = medir(50), b = medir(60);

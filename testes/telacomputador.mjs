@@ -102,7 +102,7 @@ export default async function () {
 
   const medirEm = async (largura, altura) => {
     await pagina.setViewportSize({ width: largura, height: altura });
-    await pagina.evaluate(`(${MONTAR.toString()})(); tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();`);
+    await pagina.evaluate(`(${MONTAR.toString()})(); tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();`);
     await pagina.waitForTimeout(200);
     return pagina.evaluate(MEDIR);
   };

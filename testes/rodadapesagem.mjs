@@ -45,7 +45,7 @@ export default async function () {
     });
     animals.push({ id: 'z', ident: '999', cat: 'Novilha' });
     recomputarLivros();
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
     return { c: conferenciaDaRodada(),
       cab: document.querySelector('#bov-rodada .dobra-cab').innerText.replace(/\s+/g, ' '),

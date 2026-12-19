@@ -92,7 +92,7 @@ export default async function () {
   t.secao('apagar animal com venda lançada');
   await pagina.evaluate(() => {
     animals = []; weighings = []; bovT = []; moves = []; items = [];
-    seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     openAnimal();
     $('an-ident').value = 'V1';
     $('an-entry-date').value = '2026-01-01'; $('an-entry-weight').value = '300';
@@ -167,7 +167,7 @@ export default async function () {
   t.secao('peso de entrada editado');
   const entrada = await pagina.evaluate(() => {
     animals = []; weighings = []; bovT = []; moves = []; items = [];
-    seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     openAnimal();
     $('an-ident').value = 'E9'; $('an-entry-date').value = '2026-01-10'; $('an-entry-weight').value = '250';
     $('form-animal').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));

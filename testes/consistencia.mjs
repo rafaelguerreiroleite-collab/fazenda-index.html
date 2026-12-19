@@ -134,7 +134,7 @@ export default async function () {
       setLivro(livro, [{ id: 'lb-' + livro, date: iso(venceu), type: 'saida', amount: 700,
         category: 'Impostos/Funrural', venc: iso(venceu), pago: false }]);
       localStorage.removeItem('fjs-lembrete-visto');
-      tab = 'bovinos'; seg = 'rebanho'; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
       const apareceu = !$('lembrete').hidden;
       $('lb-ver').click();
       // Onde o "Ver" parou, a conta precisa estar VISÍVEL — não basta trocar de aba

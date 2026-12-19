@@ -50,12 +50,12 @@ export default async function () {
       LIVROS.forEach(b => { contasAPagar(arrLivro(b)); contasAReceber(arrLivro(b)); });
     };
     const telasDoRebanho = () => {
-      tab = 'bovinos'; seg = 'rebanho'; render();
+      tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
       gmdGeralRebanho(); conferenciaDaRodada(); comparativoRebanho();
       valorDoRebanho(); gmdPorMes(); rodadasDePesagem();
       seg = 'mortalidade'; render(); seg = 'vendidas'; render();
       seg = 'compras'; render(); seg = 'estoque'; render();
-      seg = 'rebanho'; render();
+      tab = 'bovinos'; seg = 'rebanho'; render();
     };
     const relatorios = () => {
       const orig = window.download; window.download = () => {};
@@ -196,7 +196,7 @@ export default async function () {
       weighings.push({ id: 'nx' + i, animalId: 'n' + i, date: '2026-10-01', weight: 330, jejum: false });
     }
     bovT = [{ id: 'bt1', date: '2026-10-01', type: 'saida', amount: 500, category: 'Sal mineral' }];
-    recomputarLivros(); tab = 'bovinos'; seg = 'rebanho'; render();
+    recomputarLivros(); tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     return { linhas: document.querySelectorAll('#animal-list .list-item').length,
       gmd: gmdGeralRebanho(), semIdent: document.querySelectorAll('#animal-list .sem-identificacao').length };
   });

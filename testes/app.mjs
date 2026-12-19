@@ -83,7 +83,7 @@ export default async function () {
                  { id: 'w2', animalId: 'a1', date: '2026-04-01', weight: 390 },
                  { id: 'w3', animalId: 'a2', date: '2026-04-01', weight: 410 },
                  { id: 'w4', animalId: 'a3', date: '2026-04-01', weight: 999 }];
-    settings.yield = 52; seg = 'rebanho'; detailAnimal = null; render();
+    settings.yield = 52; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
   });
   const st = await pagina.evaluate(() => [...document.querySelectorAll('#bov-stats .stat-value')].map(x => x.textContent));
   t.conferir('conta só os ativos', st[0] === '2', st[0]);
@@ -102,7 +102,7 @@ export default async function () {
     weighings = [{ id: 'vw1', animalId: 'v1', date: '2026-04-01', weight: 300 },
                  { id: 'vw2', animalId: 'v2', date: '2026-04-01', weight: 400 },
                  { id: 'vw3', animalId: 'v3', date: '2026-04-01', weight: 800 }];
-    settings.yield = 50; seg = 'rebanho'; detailAnimal = null; render();
+    settings.yield = 50; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     return [...document.querySelectorAll('#bov-stats .stat-value')].map(x => x.textContent);
   }, morto);
   const vivos3 = await comMorto(false);
@@ -153,7 +153,7 @@ export default async function () {
   });
   t.conferir('marcar vendido desmarca morto', exclusivo.depoisDeVender === false);
   t.conferir('marcar morto desmarca vendido', exclusivo.depoisDeMorrer === false);
-  await pagina.evaluate(() => { seg = 'rebanho'; detailAnimal = null; render(); });
+  await pagina.evaluate(() => { tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render(); });
 
   // ---------- ordenação ----------
   t.secao('ordenação do rebanho');
@@ -468,7 +468,7 @@ export default async function () {
       animals.push({ id: 'm' + i, ident: String(500 + i), dead: true, deadDate: '2026-07-15', deadCause: 'Cobra' });
       weighings.push({ id: 'mw' + i, animalId: 'm' + i, date: '2026-06-20', weight: 380 });
     }
-    settings.yield = 52; seg = 'rebanho'; detailAnimal = null; render();
+    settings.yield = 52; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
 
     const vivos = animals.filter(noRebanho);
     const ultimos = vivos.map(a => { const w = wOf(a.id); return w.length ? w[w.length - 1].weight : null; }).filter(Number.isFinite);
@@ -489,7 +489,7 @@ export default async function () {
     seg = 'vendidas'; render(); const vendSujo = document.querySelectorAll('#vendidas-list .list-item').length;
     seg = 'mortes'; render(); const mortoSujo = document.querySelectorAll('#mortes-list .list-item').length;
     animals = animals.filter(a => a.id !== 'x9');
-    seg = 'rebanho'; render();
+    tab = 'bovinos'; seg = 'rebanho'; render();
 
     return {
       total: animals.length, vivos: vivos.length,
@@ -545,7 +545,7 @@ export default async function () {
   await pagina.fill('#an-raca', 'Nelore');
   await pagina.click('#form-animal button[type="submit"]'); await pagina.waitForTimeout(120);
   const raca = await pagina.evaluate(() => {
-    tab = 'bovinos'; seg = 'rebanho'; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; render();
     const lista = $('animal-list').innerText;
     openAnimal(animals[0]);
     const noForm = $('an-raca').value;

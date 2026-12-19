@@ -21,7 +21,7 @@ export default async function () {
       { id: 'w2', animalId: 'a2', date: '2026-06-01', weight: 320.5 },
       { id: 'w3', animalId: 'a3', date: '2026-06-01', weight: 280 }
     ];
-    seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
   });
 
   // ---------- modo pesagem: a sequência do curral ----------
@@ -89,7 +89,7 @@ export default async function () {
 
   // ---------- o que aparece na tela ----------
   t.secao('o que você vai ver na lista e na ficha');
-  await pagina.evaluate(() => { seg = 'rebanho'; detailAnimal = null; render(); });
+  await pagina.evaluate(() => { tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render(); });
   const naLista = await pagina.evaluate(() => [...document.querySelectorAll('#animal-list .list-item')].map(i => ({
     brinco: i.querySelector('.item-title').textContent,
     peso: i.querySelector('.item-side .value').textContent,

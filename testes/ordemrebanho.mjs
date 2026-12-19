@@ -48,7 +48,7 @@ export default async function () {
     weighings = [{ id: 'w1', animalId: 'a1', date: '2026-08-13', weight: 227, jejum: false },
       { id: 'w2', animalId: 'a2', date: '2026-06-18', weight: 181, jejum: false },
       { id: 'w3', animalId: 'a3', date: '2026-08-13', weight: 350, jejum: false }];
-    recomputarLivros(); tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    recomputarLivros(); tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
   });
   t.conferir('os dois que nunca foram pesados vêm na frente, em ordem de brinco',
     await ordem('data-asc') === '295,301,300,9,292', await ordem('data-asc'));

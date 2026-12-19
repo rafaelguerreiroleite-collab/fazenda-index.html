@@ -30,7 +30,7 @@ export default async function () {
   const t = placar(`O rebanho em dinheiro e a conta do pasto (${QTD.toLocaleString('pt-BR')} rebanhos · semente ${SEMENTE})`);
 
   const tela = () => pagina.evaluate(() => {
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
     const cx = $('bov-valor');
     return { escondido: cx.hidden,
@@ -283,7 +283,7 @@ export default async function () {
     animals.push({ id: 'sp', ident: '999', cat: 'Novilha' });   // sem pesagem nenhuma
     recomputarLivros();
     document.getElementById('bov-gmd-sim').value = ${JSON.stringify(gmd)};
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     document.querySelectorAll('details[data-dobra]').forEach(d => { d.open = true; });
     const cartao = rot => { const e = [...document.querySelectorAll('#bov-stats-est .stat-card')]
       .find(x => x.querySelector('.stat-label').textContent === rot);

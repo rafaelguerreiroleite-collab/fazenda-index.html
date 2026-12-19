@@ -25,7 +25,7 @@ export default async function () {
   const t = placar(`Comparação com a pesagem passada (${QTD.toLocaleString('pt-BR')} rebanhos · semente ${SEMENTE})`);
 
   const cartoes = () => pagina.evaluate(() => {
-    tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
+    tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     const por = {};
     [].slice.call(document.querySelectorAll('#bov-stats .stat-card')).forEach(c => {
       const rot = (c.querySelector('.stat-label') || {}).textContent || '';
