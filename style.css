@@ -1,35 +1,71 @@
+/* ===== PALETA DA LOGO =====
+   Preto e branco, derivados da logo oficial da fazenda. Cor entra SÓ como
+   sinal — verde é positivo, vermelho é negativo, laranja é atenção. Nada de
+   cor como enfeite: o verde que era a identidade do aplicativo saiu.
+   Os nomes dizem o PAPEL, não o tom. Trocar uma cor passa a ser mexer num
+   lugar só, em vez de caçar 56 ocorrências de var(--tinta) pelo arquivo. */
+:root {
+  --tinta: #0A0A0A;        /* cabeçalho, botão principal, número grande */
+  --papel: #FFFFFF;        /* cartão */
+  --fundo: #F4F4F2;        /* fundo das telas de trabalho */
+  --cinza: #6E6E69;        /* rótulo e texto secundário */
+  --borda: #DCDCD7;        /* borda fina de cartão */
+  --fraco: #F4F4F2;        /* preenchimento leve, barra de fundo */
+  --sobre-tinta: #FFFFFF;  /* texto em cima do preto */
+  /* sinais */
+  --bom: #15803d;
+  --atencao: #b45309;
+  --ruim: #b91c1c;
+}
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0;
-  background: #fafaf9; color: #225437;
-  font-family: 'Fraunces', Georgia, serif;
+  background: var(--fundo); color: var(--tinta);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh; min-height: 100dvh;
   overscroll-behavior: none;
 }
 body { padding-top: env(safe-area-inset-top); padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
-.mono { font-family: 'DM Mono', ui-monospace, monospace; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .italic { font-style: italic; font-weight: 400; }
-.eyebrow { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.2em; color: #78716c; }
-.small { font-size: 0.75rem; color: #57534e; }
+.eyebrow { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--cinza); }
+.small { font-size: 0.75rem; color: var(--cinza); }
 button { cursor: pointer; font-family: inherit; }
 
 /* HEADER */
 .app-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 1rem 1.25rem 0.75rem;
-  border-bottom: 1px solid #e7e5e4;
-  background: #fafaf9; position: sticky; top: 0; z-index: 10;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  background: var(--tinta); color: var(--sobre-tinta);
+  position: sticky; top: 0; z-index: 10;
 }
-.brand { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
-.brand-logo { height: 2.6rem; width: auto; flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+/* RECORTE CIRCULAR: a logo é um círculo branco dentro de um quadrado preto, e
+   o quadrado aparecia como um bloco no meio da faixa. O recorte tira o canto
+   sem precisar de outro arquivo de imagem. */
+/* CONTAIN, não COVER: a logo já É um círculo desenhado dentro de um quadrado
+   preto. Com cover o recorte circular comia a borda do círculo e o "A" de
+   FAZENDA. Com contain o desenho inteiro cabe, e o quadrado preto que sobra se
+   confunde com a faixa, que é preta também. */
+.brand-logo { height: 2.5rem; width: 2.5rem; flex-shrink: 0;
+  border-radius: 50%; object-fit: contain; background: var(--tinta); }
 .brand-text { min-width: 0; }
-.brand-mark { background: #225437; color: #fafaf9; padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
-.brand-tagline { margin: 0.1rem 0 0; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.16em; color: #4f7460; }
-.app-header h1 { margin: 0; font-size: 1.4rem; font-weight: 800; line-height: 1; }
+.brand-mark { background: var(--sobre-tinta); color: var(--tinta); padding: 0.15rem 0.4rem; border-radius: 3px; font-size: 0.85rem; }
+.brand-tagline { margin: 0.1rem 0 0; font-size: 0.6rem; text-transform: uppercase;
+  letter-spacing: 0.14em; color: #9b9b95; }
+.app-header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.1;
+  letter-spacing: 0.04em; color: var(--sobre-tinta); }
+/* O estado da sincronização com a PALAVRA junto. O ponto sozinho não diz a
+   ninguém que o lançamento ainda está preso no aparelho. */
+.sync-pill { display: inline-flex; align-items: center; gap: 0.35rem;
+  background: #1c1c1a; border-radius: 999px; padding: 0.3rem 0.6rem 0.3rem 0.5rem;
+  font-size: 0.7rem; color: var(--sobre-tinta); white-space: nowrap; }
+.sync-txt { letter-spacing: 0.01em; }
 /* 44px de altura mesmo com o desenho pequeno: o dedo acerta a área, não o
    glifo. O que cresce é a zona de toque, não o tamanho aparente do botão. */
-.icon-btn { background: transparent; border: none; font-size: 1.5rem; color: #225437;
+.icon-btn { background: transparent; border: none; font-size: 1.5rem; color: var(--sobre-tinta);
   padding: 0.25rem 0.5rem; line-height: 1;
   min-height: 44px; min-width: 44px; display: inline-flex;
   align-items: center; justify-content: center; }
@@ -37,30 +73,30 @@ button { cursor: pointer; font-family: inherit; }
 /* TABS */
 .tabs {
   display: flex; padding: 0 1.25rem;
-  background: #fafaf9; border-bottom: 2px solid #225437;
+  background: var(--fundo); border-bottom: 2px solid var(--tinta);
   position: sticky; top: 70px; z-index: 9;
 }
 .tab {
   flex: 1; background: none; border: none;
   padding: 0.75rem 0.5rem;
-  font-family: 'Fraunces', serif; font-size: 1rem; font-weight: 600;
-  color: #78716c; border-bottom: 3px solid transparent; margin-bottom: -2px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1rem; font-weight: 600;
+  color: var(--cinza); border-bottom: 3px solid transparent; margin-bottom: -2px;
 }
-.tab.active { color: #225437; border-bottom-color: #225437; }
+.tab.active { color: var(--tinta); border-bottom-color: var(--tinta); }
 
 /* SEGMENTS */
 .seg-row { display: flex; gap: 0.4rem; margin-bottom: 1rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .seg-row::-webkit-scrollbar { display: none; }
 .seg {
   flex: 1 0 auto; padding: 0.5rem 0.85rem;
-  border: 1px solid #d6d3d1; background: white; border-radius: 999px;
-  font-family: 'DM Mono', monospace; font-size: 0.72rem;
-  text-transform: uppercase; letter-spacing: 0.05em; color: #57534e;
+  border: 1px solid var(--borda); background: white; border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
+  text-transform: uppercase; letter-spacing: 0.05em; color: var(--cinza);
   /* Trocar de tela é o gesto mais repetido do dia, muitas vezes de pé no
      curral: 40px de altura em vez de 32 para o dedo não escorregar. */
   min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
 }
-.seg.active { background: #225437; color: #fafaf9; border-color: #225437; }
+.seg.active { background: var(--tinta); color: var(--fundo); border-color: var(--tinta); }
 
 /* VIEWS */
 main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
@@ -68,29 +104,40 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
 .view.active, .subview.active { display: block; }
 
 /* STATS */
-.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-bottom: 1rem; }
+/* CARTÃO BRANCO SOBRE FUNDO OFF-WHITE.
+   Eram caixas de cor cheia com o número claro por cima. O número é a coisa
+   mais importante da tela e estava com o menor contraste dela — pior ainda
+   quando ele ficava vermelho pequeno sobre o fundo escuro. Agora o cartão é
+   papel e o número é tinta, que é a ordem natural de leitura. */
+.stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
 .stats-row.two { grid-template-columns: 1fr 1fr; }
-.stat-card { background: #225437; color: #fafaf9; padding: 0.75rem 0.4rem; border-radius: 3px; text-align: center; }
-.stat-card .stat-value { font-size: 1.2rem; font-weight: 800; line-height: 1; }
+.stat-card { background: var(--papel); color: var(--tinta);
+  padding: 0.85rem 0.5rem; border-radius: 16px; border: 1px solid var(--borda);
+  text-align: center; }
+.stat-card .stat-value { font-size: 1.45rem; font-weight: 700; line-height: 1.05;
+  letter-spacing: -0.01em; }
 /* Vermelho claro: o vermelho escuro do GMD fica ilegível sobre o cartão verde */
-.stat-card .stat-value.neg { color: #fca5a5; }
-.stat-card .stat-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #cce2d5; margin-top: 0.3rem; font-family: 'DM Mono', monospace; }
+.stat-card .stat-value.neg { color: var(--ruim); }
+.stat-card .stat-label { font-size: 0.63rem; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--cinza); margin-top: 0.35rem; font-weight: 500; }
 /* Cartão de estimativa: mesmo formato, borda tracejada e fundo mais claro.
    Não é peso medido — é projeção de um GMD informado à mão, e confundir os
    dois num cartão igual seria pior do que não mostrar. */
-.stat-card.est { background: #2f6b46; border: 1px dashed #6f9e83; }
+/* Estimativa continua se declarando estimativa — o tracejado é o aviso de
+   que aquele número veio de projeção e não de balança. */
+.stat-card.est { background: var(--papel); border: 1px dashed var(--cinza); }
 .est-geral { margin-bottom: 0.75rem; }
 .est-geral label { display: block; font-size: 0.66rem; text-transform: uppercase;
-  letter-spacing: 0.06em; color: #78716c; margin-bottom: 0.3rem; }
-.est-geral input { width: 100%; min-height: 44px; padding: 0.55rem; border: 1px solid #d6d3d1; border-radius: 3px;
-  background: white; font-family: 'DM Mono', monospace; font-size: 0.9rem; color: #225437; }
-.est-nota { font-size: 0.64rem; color: #78716c; margin: 0.35rem 0 0; }
+  letter-spacing: 0.06em; color: var(--cinza); margin-bottom: 0.3rem; }
+.est-geral input { width: 100%; min-height: 44px; padding: 0.55rem; border: 1px solid var(--borda); border-radius: 3px;
+  background: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; color: var(--tinta); }
+.est-nota { font-size: 0.64rem; color: var(--cinza); margin: 0.35rem 0 0; }
 
 /* WEIGH LAUNCH */
 .btn-weigh {
-  width: 100%; background: #225437; color: #fafaf9;
+  width: 100%; background: var(--tinta); color: var(--fundo);
   padding: 0.9rem; border-radius: 3px; border: none;
-  font-family: 'Fraunces', serif; font-size: 1.05rem; font-weight: 700;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1.05rem; font-weight: 700;
   margin-bottom: 1rem;
 }
 .btn-weigh:active { opacity: 0.85; }
@@ -98,74 +145,74 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
 /* LIST */
 .list { display: flex; flex-direction: column; gap: 0.5rem; }
 .list-item {
-  background: white; border: 1px solid #e7e5e4; border-radius: 3px;
+  background: white; border: 1px solid var(--borda); border-radius: 3px;
   padding: 0.875rem 1rem; cursor: pointer;
   display: flex; justify-content: space-between; align-items: center;
 }
-.list-item:active { border-color: #225437; background: #f5f5f4; }
+.list-item:active { border-color: var(--tinta); background: var(--fraco); }
 .item-main { flex: 1; min-width: 0; }
 .item-title { font-weight: 600; font-size: 1rem; }
 /* Registro sem o campo que o identifica: animal sem brinco, item sem nome.
    Antes a linha saía em branco — ninguém acha na tela o que não tem nome. Em
    vermelho porque é registro para consertar, não categoria de coisa nenhuma. */
 .sem-identificacao { color: #b91c1c; font-style: italic; font-weight: 500; }
-.item-subtitle { font-size: 0.72rem; color: #78716c; margin-top: 0.15rem; font-family: 'DM Mono', monospace; }
+.item-subtitle { font-size: 0.72rem; color: var(--cinza); margin-top: 0.15rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .item-side { text-align: right; margin-left: 0.5rem; }
 .item-side .value { font-weight: 700; font-size: 1.05rem; }
-.item-side .aux { font-size: 0.68rem; color: #57534e; font-family: 'DM Mono', monospace; }
+.item-side .aux { font-size: 0.68rem; color: var(--cinza); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .warn-low { color: #b45309; font-weight: 500; }
 
 .gmd-low { color: #b91c1c; } .gmd-mid { color: #b45309; }
 .gmd-good { color: #4d7c0f; } .gmd-great { color: #047857; }
 
-.empty { text-align: center; padding: 3rem 1rem; color: #78716c; }
+.empty { text-align: center; padding: 3rem 1rem; color: var(--cinza); }
 .empty p:first-child { margin-bottom: 0.5rem; }
 
-.back-btn { background: none; border: none; color: #57534e; padding: 0.5rem 0; font-family: 'DM Mono', monospace; font-size: 0.85rem; margin-bottom: 0.5rem; }
+.back-btn { background: none; border: none; color: var(--cinza); padding: 0.5rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; margin-bottom: 0.5rem; }
 
 /* DETAIL HEADERS */
-.animal-header { border-bottom: 2px solid #225437; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+.animal-header { border-bottom: 2px solid var(--tinta); padding-bottom: 0.75rem; margin-bottom: 1rem; }
 .animal-header .hrow { display: flex; justify-content: space-between; align-items: baseline; }
 .animal-header h2 { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
-.animal-header .meta { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: #57534e; margin-top: 0.35rem; }
+.animal-header .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--cinza); margin-top: 0.35rem; }
 .animal-header .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
-.animal-header .metric .lbl { font-family: 'DM Mono', monospace; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; }
+.animal-header .metric .lbl { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); }
 .animal-header .metric .val { font-weight: 700; font-size: 1.05rem; }
-.edit-link { background: transparent; border: 1px solid #d6d3d1; padding: 0.3rem 0.6rem; border-radius: 3px; font-size: 0.72rem; color: #57534e; font-family: 'DM Mono', monospace; }
+.edit-link { background: transparent; border: 1px solid var(--borda); padding: 0.3rem 0.6rem; border-radius: 3px; font-size: 0.72rem; color: var(--cinza); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 .detail-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .btn-small {
   flex: 1; padding: 0.65rem 0.5rem; border: none; border-radius: 3px;
-  font-family: 'Fraunces', serif; font-size: 0.9rem; font-weight: 600;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.9rem; font-weight: 600;
 }
 .btn-small.in { background: #d1fae5; color: #065f46; }
 .btn-small.out { background: #fee2e2; color: #991b1b; }
 
 /* CHART */
-.chart-wrap { background: white; border: 1px solid #e7e5e4; padding: 0.75rem; border-radius: 3px; margin-bottom: 1rem; }
+.chart-wrap { background: white; border: 1px solid var(--borda); padding: 0.75rem; border-radius: 3px; margin-bottom: 1rem; }
 .chart-wrap svg { width: 100%; height: 180px; display: block; }
-.chart-empty { text-align: center; color: #57534e; padding: 1.5rem 1rem; font-family: 'DM Mono', monospace; font-size: 0.8rem; }
+.chart-empty { text-align: center; color: var(--cinza); padding: 1.5rem 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
 
 /* TABLE */
-.weighings-table { background: white; border: 1px solid #e7e5e4; border-radius: 3px; overflow: hidden; margin-bottom: 1rem; }
+.weighings-table { background: white; border: 1px solid var(--borda); border-radius: 3px; overflow: hidden; margin-bottom: 1rem; }
 .wt-header {
   display: grid; grid-template-columns: 1.1fr 1fr 0.6fr 1fr; gap: 0.4rem;
   padding: 0.6rem 0.75rem;
-  font-family: 'DM Mono', monospace; font-size: 0.62rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem;
   text-transform: uppercase; letter-spacing: 0.08em;
-  color: #78716c; background: #f5f5f4; border-bottom: 1px solid #e7e5e4;
+  color: var(--cinza); background: var(--fraco); border-bottom: 1px solid var(--borda);
 }
 .wt-row {
   display: grid; grid-template-columns: 1.1fr 1fr 0.6fr 1fr; gap: 0.4rem;
-  padding: 0.7rem 0.75rem; border-bottom: 1px solid #f5f5f4;
+  padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--fraco);
   font-size: 0.88rem; cursor: pointer; align-items: center;
 }
 .wt-row:last-child { border-bottom: none; }
-.wt-row:active { background: #f5f5f4; }
-.wt-row .date { font-family: 'DM Mono', monospace; font-size: 0.76rem; }
+.wt-row:active { background: var(--fraco); }
+.wt-row .date { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; }
 .wt-row .weight { font-weight: 700; }
-.wt-row .flag { font-size: 0.7rem; font-family: 'DM Mono', monospace; color: #78716c; }
-.wt-row .gmd { text-align: right; font-family: 'DM Mono', monospace; font-size: 0.76rem; }
+.wt-row .flag { font-size: 0.7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--cinza); }
+.wt-row .gmd { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; }
 
 /* FILTERS */
 .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1rem; }
@@ -173,35 +220,35 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
 /* Explica em uma linha o que o regime escolhido conta — e, no caixa, o que ele
    deixa de fora. Sem isso a pessoa lê um custo menor e conclui que gastou
    menos do que gastou. */
-.fz-regime-nota { font-size: 0.68rem; color: #57534e; margin: -0.6rem 0 0.9rem; line-height: 1.4; }
+.fz-regime-nota { font-size: 0.68rem; color: var(--cinza); margin: -0.6rem 0 0.9rem; line-height: 1.4; }
 .fz-regime-nota b { color: #92400e; }
-.filter-row select { min-height: 44px; padding: 0.55rem; border: 1px solid #d6d3d1; border-radius: 3px; background: white; font-family: 'DM Mono', monospace; font-size: 0.85rem; color: #225437; }
+.filter-row select { min-height: 44px; padding: 0.55rem; border: 1px solid var(--borda); border-radius: 3px; background: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--tinta); }
 
 /* BALANCE */
-.balance-card { background: #225437; color: #fafaf9; padding: 1.25rem; border-radius: 3px; margin-bottom: 1rem; }
-.bc-label { font-family: 'DM Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.2em; color: #cce2d5; }
+.balance-card { background: var(--tinta); color: var(--fundo); padding: 1.25rem; border-radius: 3px; margin-bottom: 1rem; }
+.bc-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.2em; color: var(--borda); }
 .bc-value { font-size: 2rem; font-weight: 800; margin-top: 0.25rem; line-height: 1; }
 .bc-value.negative { color: #fca5a5; }
 .bc-value.positive { color: #a7f3d0; }
-.bc-split { display: flex; justify-content: space-between; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #44403c; }
+.bc-split { display: flex; justify-content: space-between; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--tinta); }
 .bc-split div:last-child { text-align: right; }
-.bc-split .lbl { font-family: 'DM Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #cce2d5; }
+.bc-split .lbl { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--borda); }
 .bc-split .val { font-size: 1rem; font-weight: 600; margin-top: 0.15rem; }
 .bc-split .val.in { color: #a7f3d0; }
 .bc-split .val.out { color: #fca5a5; }
 
-.category-breakdown { background: white; border: 1px solid #e7e5e4; border-radius: 3px; padding: 0.875rem; margin-bottom: 1rem; }
-.cb-header { font-family: 'DM Mono', monospace; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: #78716c; margin-bottom: 0.5rem; }
+.category-breakdown { background: white; border: 1px solid var(--borda); border-radius: 3px; padding: 0.875rem; margin-bottom: 1rem; }
+.cb-header { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--cinza); margin-bottom: 0.5rem; }
 .cb-row { padding: 0.3rem 0; font-size: 0.83rem; }
 .cb-row .cb-line { display: flex; justify-content: space-between; }
-.cb-bar { height: 3px; background: #f5f5f4; border-radius: 2px; margin-top: 0.2rem; }
+.cb-bar { height: 3px; background: var(--fraco); border-radius: 2px; margin-top: 0.2rem; }
 .cb-fill { height: 100%; border-radius: 2px; }
 .cb-fill.entrada { background: #047857; }
 .cb-fill.saida { background: #b91c1c; }
 
 .chip {
   display: inline-block; padding: 0.15rem 0.5rem; border-radius: 2px;
-  font-size: 0.68rem; font-family: 'DM Mono', monospace;
+  font-size: 0.68rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500;
 }
 .chip.entrada { background: #d1fae5; color: #065f46; }
@@ -214,66 +261,66 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
 .modal[hidden] { display: none; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .modal-content {
-  background: #fafaf9; width: 100%; max-width: 30rem; max-height: 88vh;
+  background: var(--fundo); width: 100%; max-width: 30rem; max-height: 88vh;
   border-radius: 8px 8px 0 0; overflow-y: auto;
   animation: slideUp 0.2s; padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
 }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid #e7e5e4; position: sticky; top: 0; background: #fafaf9; z-index: 1; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--borda); position: sticky; top: 0; background: var(--fundo); z-index: 1; }
 .modal-header h2 { margin: 0; font-size: 1.2rem; font-weight: 700; }
-.close-btn { background: transparent; border: none; font-size: 1.75rem; line-height: 1; color: #57534e;
+.close-btn { background: transparent; border: none; font-size: 1.75rem; line-height: 1; color: var(--cinza);
   padding: 0 0.5rem; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; justify-content: center; }
 .modal-content form, .import-body, .menu-list { padding: 1rem 1.25rem 1.5rem; }
-.modal-content label { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #57534e; margin: 0.75rem 0 0.3rem; font-family: 'DM Mono', monospace; }
+.modal-content label { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); margin: 0.75rem 0 0.3rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .modal-content label:first-of-type { margin-top: 0; }
 .modal-content input[type="text"], .modal-content input[type="number"], .modal-content input[type="date"],
 .modal-content input[type="file"], .modal-content select, .modal-content textarea {
-  width: 100%; padding: 0.7rem; border: 2px solid #d6d3d1; border-radius: 3px;
-  background: white; font-family: 'Fraunces', serif; font-size: 1rem; color: #225437;
+  width: 100%; padding: 0.7rem; border: 2px solid var(--borda); border-radius: 3px;
+  background: white; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1rem; color: var(--tinta);
   -webkit-appearance: none; appearance: none;
 }
-.modal-content input[type="number"] { font-family: 'DM Mono', monospace; }
-.modal-content input:focus, .modal-content select:focus, .modal-content textarea:focus { outline: none; border-color: #225437; }
-.check-lbl { display: flex !important; align-items: center; gap: 0.5rem; text-transform: none !important; letter-spacing: 0 !important; font-family: 'Fraunces', serif !important; font-size: 0.9rem !important; color: #225437 !important; margin-top: 0.75rem !important; }
-.check-lbl input { width: 1.15rem !important; height: 1.15rem; accent-color: #225437; }
-.modal-context { background: #f5f5f4; padding: 0.6rem 0.75rem; border-left: 3px solid #225437; font-size: 0.85rem; color: #57534e; margin: 0 0 0.75rem; }
+.modal-content input[type="number"] { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.modal-content input:focus, .modal-content select:focus, .modal-content textarea:focus { outline: none; border-color: var(--tinta); }
+.check-lbl { display: flex !important; align-items: center; gap: 0.5rem; text-transform: none !important; letter-spacing: 0 !important; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important; font-size: 0.9rem !important; color: var(--tinta) !important; margin-top: 0.75rem !important; }
+.check-lbl input { width: 1.15rem !important; height: 1.15rem; accent-color: var(--tinta); }
+.modal-context { background: var(--fraco); padding: 0.6rem 0.75rem; border-left: 3px solid var(--tinta); font-size: 0.85rem; color: var(--cinza); margin: 0 0 0.75rem; }
 .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
-.type-toggle label { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem; border: 2px solid #d6d3d1; border-radius: 3px; cursor: pointer; margin: 0; }
-.type-toggle input[type="radio"] { margin: 0; accent-color: #225437; width: auto; }
-.type-toggle label:has(input:checked) { border-color: #225437; background: #f5f5f4; }
-.modal-actions { display: flex; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e7e5e4; }
-.btn-primary, .btn-secondary, .btn-danger { padding: 0.75rem 1rem; border: none; border-radius: 3px; font-family: 'Fraunces', serif; font-size: 1rem; font-weight: 600; flex: 1; }
-.btn-primary { background: #225437; color: #fafaf9; }
-.btn-secondary { background: #e7e5e4; color: #225437; }
+.type-toggle label { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem; border: 2px solid var(--borda); border-radius: 3px; cursor: pointer; margin: 0; }
+.type-toggle input[type="radio"] { margin: 0; accent-color: var(--tinta); width: auto; }
+.type-toggle label:has(input:checked) { border-color: var(--tinta); background: var(--fraco); }
+.modal-actions { display: flex; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--borda); }
+.btn-primary, .btn-secondary, .btn-danger { padding: 0.75rem 1rem; border: none; border-radius: 3px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1rem; font-weight: 600; flex: 1; }
+.btn-primary { background: var(--tinta); color: var(--fundo); }
+.btn-secondary { background: var(--borda); color: var(--tinta); }
 .btn-danger { background: #fee2e2; color: #991b1b; }
-.btn-link { background: transparent; border: none; color: #225437; text-decoration: underline; padding: 0.5rem 0; font-size: 0.85rem; font-family: 'Fraunces', serif; }
+.btn-link { background: transparent; border: none; color: var(--tinta); text-decoration: underline; padding: 0.5rem 0; font-size: 0.85rem; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 
 /* MENU */
 .menu-list { display: flex; flex-direction: column; gap: 0.25rem; }
-.menu-item { display: flex; align-items: center; gap: 0.75rem; background: transparent; border: none; padding: 0.9rem 0.75rem; border-radius: 3px; font-family: 'Fraunces', serif; font-size: 1rem; color: #225437; text-align: left; }
-.menu-item:active { background: #f5f5f4; }
+.menu-item { display: flex; align-items: center; gap: 0.75rem; background: transparent; border: none; padding: 0.9rem 0.75rem; border-radius: 3px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1rem; color: var(--tinta); text-align: left; }
+.menu-item:active { background: var(--fraco); }
 .menu-item.danger { color: #991b1b; }
 .menu-item span:first-child { font-size: 1.2rem; }
-.menu-list hr { border: none; border-top: 1px solid #e7e5e4; margin: 0.35rem 0; width: 100%; }
+.menu-list hr { border: none; border-top: 1px solid var(--borda); margin: 0.35rem 0; width: 100%; }
 .menu-setting { padding: 0.25rem 0.75rem 0.5rem; }
-.menu-setting input { width: 100%; padding: 0.6rem; border: 2px solid #d6d3d1; border-radius: 3px; font-family: 'DM Mono', monospace; font-size: 1rem; }
+.menu-setting input { width: 100%; padding: 0.6rem; border: 2px solid var(--borda); border-radius: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; }
 
 /* IMPORT */
-.csv-example { background: #225437; color: #a7f3d0; padding: 0.75rem; border-radius: 3px; font-family: 'DM Mono', monospace; font-size: 0.72rem; overflow-x: auto; margin: 0.5rem 0; }
-details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', monospace; font-size: 0.85rem; color: #57534e; }
+.csv-example { background: var(--tinta); color: #a7f3d0; padding: 0.75rem; border-radius: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; overflow-x: auto; margin: 0.5rem 0; }
+details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--cinza); }
 .import-body input[type="file"] { margin-top: 0.75rem; }
-#import-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e7e5e4; }
+#import-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--borda); }
 #import-preview h3 { margin: 0 0 0.5rem; font-size: 1rem; }
 #preview-stats .aviso-suspeita { display: block; margin-top: 0.4rem; color: #b45309; }
-#preview-stats { background: #f5f5f4; padding: 0.75rem; border-radius: 3px; margin-bottom: 0.5rem; font-size: 0.85rem; }
+#preview-stats { background: var(--fraco); padding: 0.75rem; border-radius: 3px; margin-bottom: 0.5rem; font-size: 0.85rem; }
 #preview-errors { background: #fef3c7; padding: 0.75rem; border-radius: 3px; font-size: 0.78rem; color: #92400e; max-height: 8rem; overflow-y: auto; }
 
 /* FAB */
 .fab {
   position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom)); right: 1rem;
   width: 56px; height: 56px; border-radius: 50%; border: none;
-  background: #225437; color: #fafaf9; font-size: 1.75rem; font-weight: 300;
+  background: var(--tinta); color: var(--fundo); font-size: 1.75rem; font-weight: 300;
   box-shadow: 0 4px 12px rgba(0,0,0,0.25); z-index: 20;
   display: flex; align-items: center; justify-content: center; line-height: 1;
 }
@@ -281,45 +328,45 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .fab[hidden] { display: none; }
 
 /* CALCULADORA DE CUSTO DA ARROBA */
-.calc-result { background: #225437; color: #fafaf9; padding: 1.25rem; border-radius: 3px; margin-bottom: 1rem; text-align: center; }
-.cr-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.18em; color: #cce2d5; }
+.calc-result { background: var(--tinta); color: var(--fundo); padding: 1.25rem; border-radius: 3px; margin-bottom: 1rem; text-align: center; }
+.cr-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--borda); }
 .cr-value { font-size: 2.4rem; font-weight: 800; line-height: 1.05; margin-top: 0.35rem; }
-.cr-hint { font-size: 0.68rem; color: #cce2d5; margin-top: 0.4rem; }
+.cr-hint { font-size: 0.68rem; color: var(--borda); margin-top: 0.4rem; }
 .cr-value.positive { color: #a7f3d0; }
 .cr-value.negative { color: #fca5a5; }
-.calc-form { background: white; border: 1px solid #e7e5e4; border-radius: 3px; padding: 0.875rem 1rem 1rem; margin-bottom: 1rem; }
-.cf-title { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: #78716c; margin-bottom: 0.25rem; }
-.calc-form label { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: #57534e; margin: 0.85rem 0 0.3rem; }
+.calc-form { background: white; border: 1px solid var(--borda); border-radius: 3px; padding: 0.875rem 1rem 1rem; margin-bottom: 1rem; }
+.cf-title { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--cinza); margin-bottom: 0.25rem; }
+.calc-form label { display: block; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cinza); margin: 0.85rem 0 0.3rem; }
 .calc-form input {
-  width: 100%; padding: 0.6rem 0.7rem; border: 2px solid #d6d3d1; border-radius: 3px;
-  background: white; font-family: 'DM Mono', monospace; font-size: 1rem; color: #225437;
+  width: 100%; padding: 0.6rem 0.7rem; border: 2px solid var(--borda); border-radius: 3px;
+  background: white; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1rem; color: var(--tinta);
 }
-.calc-form input:focus { outline: none; border-color: #225437; }
+.calc-form input:focus { outline: none; border-color: var(--tinta); }
 .calc-form .small { margin: 1rem 0 0; }
-.cf-nota { font-size: 0.66rem; color: #57534e; margin: 0.4rem 0 0; line-height: 1.4; }
+.cf-nota { font-size: 0.66rem; color: var(--cinza); margin: 0.4rem 0 0; line-height: 1.4; }
 
 /* WEIGH MODE */
 .weigh-overlay {
   position: fixed; inset: 0; z-index: 200;
-  background: #225437; color: #fafaf9;
+  background: var(--tinta); color: var(--fundo);
   padding: calc(env(safe-area-inset-top) + 1rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem);
   overflow-y: auto; display: flex; flex-direction: column;
 }
 .weigh-overlay[hidden] { display: none; }
 .wm-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
 .wm-top h2 { margin: 0; font-size: 1.5rem; font-weight: 800; }
-.wm-close { background: transparent; border: 1px solid #57534e; color: #d6d3d1; padding: 0.4rem 0.8rem; border-radius: 3px; font-family: 'DM Mono', monospace; font-size: 0.8rem; }
+.wm-close { background: transparent; border: 1px solid var(--cinza); color: var(--borda); padding: 0.4rem 0.8rem; border-radius: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
 .wm-session { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 0.5rem; }
 .wm-session > div { flex: 1; }
 .wm-jejum-lbl { display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; padding-bottom: 0.7rem; }
-.wm-jejum-lbl input { width: 1.2rem; height: 1.2rem; accent-color: #fafaf9; }
-.weigh-overlay label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: #cce2d5; margin: 0.9rem 0 0.3rem; }
+.wm-jejum-lbl input { width: 1.2rem; height: 1.2rem; accent-color: var(--fundo); }
+.weigh-overlay label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--borda); margin: 0.9rem 0 0.3rem; }
 .weigh-overlay input[type="text"], .weigh-overlay input[type="number"], .weigh-overlay input[type="date"] {
-  width: 100%; padding: 0.85rem; border: 2px solid #44403c; border-radius: 3px;
-  background: #292524; color: #fafaf9; font-family: 'Fraunces', serif;
+  width: 100%; padding: 0.85rem; border: 2px solid var(--tinta); border-radius: 3px;
+  background: var(--tinta); color: var(--fundo); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 1.4rem; font-weight: 600; -webkit-appearance: none;
 }
-.weigh-overlay input:focus { outline: none; border-color: #fafaf9; }
+.weigh-overlay input:focus { outline: none; border-color: var(--fundo); }
 /* Teclado do curral. Layout de calculadora (7-8-9 em cima) porque é o da
    balança e o de quem digita número o dia inteiro. Teclas altas: no brete o
    dedo está sujo, às vezes de luva, e errar a tecla custa uma pesagem errada
@@ -332,19 +379,19 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
   margin-top: 1rem; }
 .wm-teclado button {
   min-height: clamp(4.5rem, 11vh, 7.5rem);
-  border: 1px solid #4a7159; border-radius: 4px;
-  background: #2f6b46; color: #fafaf9;
-  font-family: 'DM Mono', monospace; font-size: clamp(2rem, 5vh, 3.2rem); font-weight: 500;
+  border: 1px solid var(--cinza); border-radius: 4px;
+  background: var(--tinta); color: var(--fundo);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(2rem, 5vh, 3.2rem); font-weight: 500;
   -webkit-tap-highlight-color: transparent;
 }
-.wm-teclado button:active { background: #3d8557; }
+.wm-teclado button:active { background: var(--cinza); }
 .wm-teclado button:disabled { opacity: 0.3; }
 .wm-teclado .wm-apagar { font-size: clamp(1.6rem, 4vh, 2.6rem); }
 
 .wm-save {
   width: 100%; margin-top: 1.25rem; padding: 1rem;
-  background: #fafaf9; color: #225437; border: none; border-radius: 3px;
-  font-family: 'Fraunces', serif; font-size: 1.2rem; font-weight: 700;
+  background: var(--fundo); color: var(--tinta); border: none; border-radius: 3px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1.2rem; font-weight: 700;
 }
 .wm-save:active { opacity: 0.85; }
 /* Sugestões de brinco: lista própria, porque a nativa do iPad rouba a digitação */
@@ -357,20 +404,20 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
   padding: 0.65rem 0.85rem; background: rgba(255,255,255,0.1);
   border-bottom: 1px solid rgba(255,255,255,0.18);
 }
-.ws-media .rot { font-family: 'DM Mono', monospace; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: #cce2d5; }
-.ws-media .val { font-family: 'Fraunces', serif; font-weight: 800; font-size: 1.15rem; color: #cfe3d6; }
+.ws-media .rot { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--borda); }
+.ws-media .val { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--borda); }
 .ws-linha {
   display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; align-items: baseline;
   padding: 0.5rem 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.07);
-  font-family: 'DM Mono', monospace; font-size: 0.76rem; color: #cfe3d6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; color: var(--borda);
 }
 .ws-linha:last-child { border-bottom: none; }
-.ws-linha .brinco { font-family: 'Fraunces', serif; font-weight: 600; font-size: 0.95rem; color: #fafaf9; }
+.ws-linha .brinco { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-weight: 600; font-size: 0.95rem; color: var(--fundo); }
 .ws-linha .gmd { text-align: right; min-width: 6rem; }
 .g-baixo { color: #fca5a5; } .g-medio { color: #fcd34d; }
 .g-bom { color: #a7f3d0; }   .g-otimo { color: #6ee7b7; }
 /* Sem GMD não é erro: é animal sem pesagem anterior. Fica discreto, e escrito. */
-.g-sem { color: #cce2d5; font-size: 0.68rem; }
+.g-sem { color: var(--borda); font-size: 0.68rem; }
 
 /* Prévia mostrada com o animal ainda na balança, antes de salvar */
 .wm-previa {
@@ -379,32 +426,32 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 }
 .wm-previa[hidden] { display: none; }
 .wp-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
-.wp-gmd { font-size: 1.75rem; font-weight: 800; line-height: 1; color: #cfe3d6; }
+.wp-gmd { font-size: 1.75rem; font-weight: 800; line-height: 1; color: var(--borda); }
 .wp-gmd .un { font-size: 0.8rem; font-weight: 400; margin-left: 0.25rem; }
 .wp-gmd.g-baixo { color: #fca5a5; } .wp-gmd.g-medio { color: #fcd34d; }
 .wp-gmd.g-bom { color: #a7f3d0; }   .wp-gmd.g-otimo { color: #6ee7b7; }
-.wp-lado { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: #cfe3d6; text-align: right; line-height: 1.5; }
-.wp-nota { font-family: 'DM Mono', monospace; font-size: 0.68rem; color: #cce2d5; margin: 0.5rem 0 0; }
-.wp-alerta { font-family: 'DM Mono', monospace; font-size: 0.68rem; color: #fcd34d; margin: 0.35rem 0 0; }
+.wp-lado { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--borda); text-align: right; line-height: 1.5; }
+.wp-nota { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; color: var(--borda); margin: 0.5rem 0 0; }
+.wp-alerta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; color: #fcd34d; margin: 0.35rem 0 0; }
 
 
 .wm-last { color: #a7f3d0; font-size: 0.9rem; margin: 1rem 0 0; min-height: 1.4em; }
-.wm-count { color: #78716c; font-size: 0.78rem; margin: 0.25rem 0 0; }
-.wm-hint { color: #57534e; font-size: 0.75rem; margin-top: auto; padding-top: 1.5rem; }
+.wm-count { color: var(--cinza); font-size: 0.78rem; margin: 0.25rem 0 0; }
+.wm-hint { color: var(--cinza); font-size: 0.75rem; margin-top: auto; padding-top: 1.5rem; }
 
 /* INSTALL + TOAST */
 .install-banner {
   position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom)); left: 1rem; right: 5.5rem;
-  background: #225437; color: #fafaf9; padding: 0.75rem 1rem; border-radius: 4px;
+  background: var(--tinta); color: var(--fundo); padding: 0.75rem 1rem; border-radius: 4px;
   font-size: 0.85rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 30;
   display: flex; align-items: center; gap: 0.5rem;
 }
 .install-banner[hidden] { display: none; }
-.install-banner button { background: #fafaf9; color: #225437; border: none; padding: 0.4rem 0.75rem; border-radius: 2px; font-weight: 600; font-family: 'Fraunces', serif; font-size: 0.85rem; }
-.install-banner .close { background: transparent; color: #cce2d5; padding: 0.15rem 0.4rem; font-size: 1.15rem; }
+.install-banner button { background: var(--fundo); color: var(--tinta); border: none; padding: 0.4rem 0.75rem; border-radius: 2px; font-weight: 600; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.85rem; }
+.install-banner .close { background: transparent; color: var(--borda); padding: 0.15rem 0.4rem; font-size: 1.15rem; }
 .toast {
   position: fixed; bottom: calc(85px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-  background: #225437; color: #fafaf9; padding: 0.75rem 1.25rem; border-radius: 3px;
+  background: var(--tinta); color: var(--fundo); padding: 0.75rem 1.25rem; border-radius: 3px;
   font-size: 0.9rem; z-index: 300; box-shadow: 0 4px 12px rgba(0,0,0,0.25);
   animation: toastIn 0.2s; max-width: 90vw; text-align: center;
 }
@@ -414,30 +461,30 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 /* ===== SETUP ===== */
 .setup-overlay {
   position: fixed; inset: 0; z-index: 500;
-  background: #fafaf9; overflow-y: auto;
+  background: var(--fundo); overflow-y: auto;
   padding: calc(env(safe-area-inset-top) + 2rem) 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
 }
 .setup-overlay[hidden] { display: none; }
 .setup-box { max-width: 26rem; margin: 0 auto; }
 .setup-logo { display: block; height: 5.5rem; width: auto; margin: 0 0 0.75rem; }
 .setup-box h2 { font-size: 1.75rem; font-weight: 800; margin: 0 0 0.25rem; }
-.setup-sub { color: #78716c; margin: 0 0 1.5rem; font-family: 'DM Mono', monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; }
-.setup-box label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #57534e; margin: 1rem 0 0.3rem; }
+.setup-sub { color: var(--cinza); margin: 0 0 1.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; }
+.setup-box label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); margin: 1rem 0 0.3rem; }
 .setup-box textarea, .setup-box input[type="text"] {
-  width: 100%; padding: 0.7rem; border: 2px solid #d6d3d1; border-radius: 3px;
-  background: white; font-size: 0.9rem; color: #225437;
+  width: 100%; padding: 0.7rem; border: 2px solid var(--borda); border-radius: 3px;
+  background: white; font-size: 0.9rem; color: var(--tinta);
 }
-.setup-box textarea { font-family: 'DM Mono', monospace; font-size: 0.72rem; }
-.setup-box input[type="text"] { font-family: 'Fraunces', serif; font-size: 1.05rem; }
-.setup-box textarea:focus, .setup-box input:focus { outline: none; border-color: #225437; }
+.setup-box textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; }
+.setup-box input[type="text"] { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 1.05rem; }
+.setup-box textarea:focus, .setup-box input:focus { outline: none; border-color: var(--tinta); }
 .setup-btn { width: 100%; margin-top: 1.25rem; padding: 0.9rem; }
 .setup-error { color: #b91c1c; font-size: 0.8rem; margin-top: 0.75rem; white-space: pre-wrap; }
-.setup-steps { padding-left: 1.25rem; font-size: 0.85rem; color: #57534e; }
+.setup-steps { padding-left: 1.25rem; font-size: 0.85rem; color: var(--cinza); }
 .setup-steps li { margin-bottom: 0.35rem; }
 
 /* SYNC DOT */
 .hdr-right { display: flex; align-items: center; gap: 0.6rem; }
-.sync-dot { width: 10px; height: 10px; border-radius: 50%; background: #9dbcaa; display: inline-block; }
+.sync-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--borda); display: inline-block; }
 .sync-dot.on { background: #047857; }
 
 /* Contador de lançamentos aguardando envio, no próprio ponto de sincronia.
@@ -449,58 +496,58 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
   content: attr(data-n);
   position: absolute; top: -0.55rem; right: -0.6rem;
   min-width: 1.1rem; padding: 0 0.22rem;
-  background: #b45309; color: #fafaf9;
-  border-radius: 999px; border: 1px solid #fafaf9;
-  font-family: 'DM Mono', monospace; font-size: 0.62rem; line-height: 1.15rem;
+  background: #b45309; color: var(--fundo);
+  border-radius: 999px; border: 1px solid var(--fundo);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.62rem; line-height: 1.15rem;
   text-align: center; font-weight: 500;
 }
 .sync-dot.recusado[data-n]:not([data-n="0"])::after { background: #991b1b; }
 .sync-dot.off { background: #b45309; }
-.menu-farm { font-size: 0.72rem; color: #57534e; padding: 0.25rem 0.75rem; margin: 0;
+.menu-farm { font-size: 0.72rem; color: var(--cinza); padding: 0.25rem 0.75rem; margin: 0;
   display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start; }
-.mf-rotulo { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.04em; color: #78716c; }
+.mf-rotulo { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cinza); }
 /* O código precisa ser lido de longe e a olho nu: é ele que a pessoa vai
    digitar no outro aparelho, olhando de um celular para o outro. */
-.mf-codigo { font-size: 1.05rem; font-weight: 600; color: #1c1917; letter-spacing: 0.02em;
-  background: #f5f5f4; border: 1px solid #d6d3d1; border-radius: 3px;
+.mf-codigo { font-size: 1.05rem; font-weight: 600; color: var(--tinta); letter-spacing: 0.02em;
+  background: var(--fraco); border: 1px solid var(--borda); border-radius: 3px;
   padding: 0.5rem 0.75rem; width: 100%; text-align: left; word-break: break-all; }
-.mf-codigo:active { background: #e7e5e4; }
-.mf-estado { font-size: 0.64rem; color: #78716c; }
+.mf-codigo:active { background: var(--borda); }
+.mf-estado { font-size: 0.64rem; color: var(--cinza); }
 
 /* Limpeza do rebanho: a lista de quem sai precisa caber na tela e ser lida */
 .lm-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.75rem 0; }
-.lm-num { background: #f5f5f4; border: 1px solid #e7e5e4; border-radius: 3px; padding: 0.6rem; text-align: center; }
+.lm-num { background: var(--fraco); border: 1px solid var(--borda); border-radius: 3px; padding: 0.6rem; text-align: center; }
 .lm-num .v { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1; }
-.lm-num .r { display: block; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: #78716c; margin-top: 0.25rem; }
+.lm-num .r { display: block; font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); margin-top: 0.25rem; }
 .lm-num.saem { background: #fee2e2; border-color: #fca5a5; }
 .lm-num.saem .v { color: #991b1b; }
 .lm-vazio { font-size: 0.75rem; color: #b45309; margin: 0.5rem 0 0; }
-.lm-bloco { border: 1px solid #e7e5e4; border-radius: 3px; margin-bottom: 0.5rem; }
-.lm-bloco > summary { padding: 0.6rem 0.75rem; font-family: 'DM Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #57534e; cursor: pointer; }
-.lm-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0.75rem; border-top: 1px solid #f5f5f4; }
+.lm-bloco { border: 1px solid var(--borda); border-radius: 3px; margin-bottom: 0.5rem; }
+.lm-bloco > summary { padding: 0.6rem 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cinza); cursor: pointer; }
+.lm-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.4rem 0.75rem; border-top: 1px solid var(--fraco); }
 .lm-linha .brinco { font-weight: 600; font-size: 0.9rem; }
-.lm-linha .info { font-size: 0.66rem; color: #78716c; text-align: right; }
-.lm-bloco > summary + .lm-linha { border-top: 1px solid #e7e5e4; }
+.lm-linha .info { font-size: 0.66rem; color: var(--cinza); text-align: right; }
+.lm-bloco > summary + .lm-linha { border-top: 1px solid var(--borda); }
 .lm-aviso { font-size: 0.75rem; color: #991b1b; background: #fee2e2; border-radius: 3px; padding: 0.5rem 0.65rem; }
 #lm-listas { max-height: 45vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.lm-dia { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid #e7e5e4; border-radius: 3px; margin-bottom: 0.35rem; cursor: pointer; }
-.lm-dia input { width: 1.15rem; height: 1.15rem; flex-shrink: 0; accent-color: #225437; }
+.lm-dia { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--borda); border-radius: 3px; margin-bottom: 0.35rem; cursor: pointer; }
+.lm-dia input { width: 1.15rem; height: 1.15rem; flex-shrink: 0; accent-color: var(--tinta); }
 .lm-dia .d { font-weight: 600; font-size: 0.9rem; }
-.lm-dia .n { margin-left: auto; text-align: right; font-size: 0.7rem; color: #57534e; }
+.lm-dia .n { margin-left: auto; text-align: right; font-size: 0.7rem; color: var(--cinza); }
 .lm-dia .origem { display: block; font-size: 0.62rem; color: #b45309; margin-top: 0.15rem; }
-.lm-dia:has(input:checked) { border-color: #225437; background: #f0f7f3; }
+.lm-dia:has(input:checked) { border-color: var(--tinta); background: var(--fraco); }
 /* Data da última pesagem na lista do rebanho: mostra de relance quem passou
    pela balança no dia e quem não passou, sem precisar abrir a ficha. */
-.item-quando { font-size: 0.66rem; color: #78716c; margin-top: 0.1rem; }
+.item-quando { font-size: 0.66rem; color: var(--cinza); margin-top: 0.1rem; }
 /* Mortalidade: o cartão da taxa e o do peso perdido não podem parecer bons
    números. Ficam com o mesmo vermelho claro já usado para GMD negativo. */
 #mortes-stats .stat-card:nth-child(2) .stat-value,
 #mortes-stats2 .stat-value { color: #fca5a5; }
 #an-dead-wrap { border-left: 2px solid #fca5a5; padding-left: 0.75rem; margin: 0.5rem 0 0.75rem; }
-.lm-fora { font-size: 0.7rem; color: #57534e; background: #f5f5f4; border-radius: 3px; padding: 0.45rem 0.6rem; margin: 0.5rem 0 0; }
+.lm-fora { font-size: 0.7rem; color: var(--cinza); background: var(--fraco); border-radius: 3px; padding: 0.45rem 0.6rem; margin: 0.5rem 0 0; }
 /* Categorias que não couberam na lista e lançamentos Gerais fora do filtro:
    sem estas duas linhas as barras não somam o saldo e quem lê conclui errado. */
-.cb-resto { font-size: 0.68rem; color: #78716c; padding: 0.5rem 0 0.15rem; border-top: 1px solid #e7e5e4; margin-top: 0.4rem; }
+.cb-resto { font-size: 0.68rem; color: var(--cinza); padding: 0.5rem 0 0.15rem; border-top: 1px solid var(--borda); margin-top: 0.4rem; }
 .bc-nota { font-size: 0.68rem; color: #b45309; margin: 0.6rem 0 0; line-height: 1.35; }
 
 /* Aviso de lançamento escondido pelo filtro de período. Fica no fim da lista,
@@ -521,15 +568,15 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 
 /* ===== Contas a pagar e lembrete de vencimento ===== */
 #bfin-apagar, #av-apagar { margin-bottom: 1rem; }
-.ap-cabeca { display: flex; justify-content: space-between; align-items: baseline; padding: 0.6rem 0.75rem; background: #225437; color: #fafaf9; border-radius: 3px 3px 0 0; }
-.ap-titulo { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: #cce2d5; }
+.ap-cabeca { display: flex; justify-content: space-between; align-items: baseline; padding: 0.6rem 0.75rem; background: var(--tinta); color: var(--fundo); border-radius: 3px 3px 0 0; }
+.ap-titulo { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--borda); }
 .ap-total { font-weight: 800; font-size: 1.1rem; }
-.ap-vencidas { background: #fee2e2; color: #991b1b; font-size: 0.7rem; padding: 0.4rem 0.75rem; border-left: 1px solid #e7e5e4; border-right: 1px solid #e7e5e4; }
-.ap-linha { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5rem; align-items: center; padding: 0.55rem 0.75rem; background: white; border: 1px solid #e7e5e4; border-top: none; }
+.ap-vencidas { background: #fee2e2; color: #991b1b; font-size: 0.7rem; padding: 0.4rem 0.75rem; border-left: 1px solid var(--borda); border-right: 1px solid var(--borda); }
+.ap-linha { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5rem; align-items: center; padding: 0.55rem 0.75rem; background: white; border: 1px solid var(--borda); border-top: none; }
 .ap-linha:last-child { border-radius: 0 0 3px 3px; }
 .ap-quem { min-width: 0; }
 .ap-quem .cat { display: block; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ap-quem .quando { display: block; font-size: 0.66rem; color: #78716c; margin-top: 0.1rem; }
+.ap-quem .quando { display: block; font-size: 0.66rem; color: var(--cinza); margin-top: 0.1rem; }
 .ap-linha.venceu .quando { color: #991b1b; font-weight: 500; }
 .ap-linha.hoje .quando, .ap-linha.perto .quando { color: #b45309; font-weight: 500; }
 .ap-linha.venceu { border-left: 3px solid #991b1b; }
@@ -537,27 +584,27 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 /* O carnê inteiro dentro do lançamento: cada parcela, a data e o estado dela.
    A parcela aberta fica marcada — é o que responde "qual delas é esta?". */
 .tc-carne { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
-.tc-parc { padding: 0.15rem 0.4rem; border-radius: 3px; background: #f5f5f4;
-  border: 1px solid #e7e5e4; font-family: 'DM Mono', monospace; font-size: 0.68rem;
-  color: #57534e; white-space: nowrap; }
+.tc-parc { padding: 0.15rem 0.4rem; border-radius: 3px; background: var(--fraco);
+  border: 1px solid var(--borda); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem;
+  color: var(--cinza); white-space: nowrap; }
 .tc-parc.tc-paga { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-.tc-parc.tc-esta { background: #225437; border-color: #225437; color: #fafaf9; font-weight: 700; }
+.tc-parc.tc-esta { background: var(--tinta); border-color: var(--tinta); color: var(--fundo); font-weight: 700; }
 
 .ap-valor { font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
 /* A linha inteira abre o lançamento. Precisa PARECER que abre: no celular não
    existe o cursor para avisar, então o aviso é o fundo respondendo ao dedo. */
 .ap-linha[data-trans] { cursor: pointer; -webkit-tap-highlight-color: rgba(34,84,55,0.08); }
-.ap-linha[data-trans]:active { background: #f5f5f4; }
+.ap-linha[data-trans]:active { background: var(--fraco); }
 /* Clipe de nota fiscal: diz, sem abrir nada, quais contas já têm o documento
    anexado — e quais ainda não têm, que é a pergunta de quem vai pagar. */
 .ap-nf { margin-right: 0.3rem; font-size: 0.78rem; }
 .ap-dica { margin: 0; padding: 0.45rem 0.75rem; background: white;
-  border: 1px solid #e7e5e4; border-top: none; border-radius: 0 0 3px 3px;
-  font-size: 0.68rem; color: #78716c; }
+  border: 1px solid var(--borda); border-top: none; border-radius: 0 0 3px 3px;
+  font-size: 0.68rem; color: var(--cinza); }
 /* Botão de dar baixa: é o toque que mexe em dinheiro e o mais errado de errar.
    44×44 no mínimo, mesmo que a palavra dentro dele seja curta. */
-.ap-pagar { background: #225437; color: #fafaf9; border: none; border-radius: 3px;
-  padding: 0.35rem 0.9rem; font-family: 'DM Mono', monospace; font-size: 0.72rem;
+.ap-pagar { background: var(--tinta); color: var(--fundo); border: none; border-radius: 3px;
+  padding: 0.35rem 0.9rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
   min-height: 44px; min-width: 64px; display: inline-flex;
   align-items: center; justify-content: center; }
 .ap-pagar:active { opacity: 0.85; }
@@ -567,13 +614,13 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .lembrete[hidden] { display: none; }
 .lb-texto { flex: 1; min-width: 0; line-height: 1.3; }
 .lb-texto b { display: block; font-size: 0.85rem; color: #7c2d12; }
-.lb-texto span { display: block; font-size: 0.68rem; color: #57534e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-texto span { display: block; font-size: 0.68rem; color: var(--cinza); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* É o botão que leva até a conta vencida: 43×26 era alvo de dedo de criança.
    O aviso é estreito, então o que cresce é a ÁREA, não a letra. */
-.lb-ver { background: #225437; color: #fafaf9; border: none; border-radius: 3px;
-  padding: 0.4rem 0.9rem; font-family: 'DM Mono', monospace; font-size: 0.7rem;
+.lb-ver { background: var(--tinta); color: var(--fundo); border: none; border-radius: 3px;
+  padding: 0.4rem 0.9rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem;
   flex-shrink: 0; min-height: 40px; display: inline-flex; align-items: center; }
-.lb-fechar { background: transparent; border: none; font-size: 1.3rem; color: #57534e;
+.lb-fechar { background: transparent; border: none; font-size: 1.3rem; color: var(--cinza);
   padding: 0 0.5rem; line-height: 1; flex-shrink: 0;
   min-height: 40px; min-width: 40px; display: inline-flex;
   align-items: center; justify-content: center; }
@@ -582,16 +629,16 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 #m-parcelas, #t-parcelas { max-width: 7rem; }
 
 /* ===== Aba Fazenda: os dois livros somados ===== */
-.fz-titulo { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: #78716c; margin: 1rem 0 0.5rem; }
+.fz-titulo { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cinza); margin: 1rem 0 0.5rem; }
 .fz-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.fz-card { background: white; border: 1px solid #e7e5e4; border-left: 3px solid #225437; border-radius: 3px; padding: 0.7rem 0.75rem; }
+.fz-card { background: white; border: 1px solid var(--borda); border-left: 3px solid var(--tinta); border-radius: 3px; padding: 0.7rem 0.75rem; }
 .fz-card.neg { border-left-color: #991b1b; }
 .fz-nome { font-weight: 600; font-size: 0.9rem; }
-.fz-saldo { font-weight: 800; font-size: 1.1rem; margin-top: 0.15rem; color: #225437; }
+.fz-saldo { font-weight: 800; font-size: 1.1rem; margin-top: 0.15rem; color: var(--tinta); }
 .fz-card.neg .fz-saldo { color: #991b1b; }
-.fz-detalhe { font-size: 0.64rem; color: #78716c; margin-top: 0.15rem; }
+.fz-detalhe { font-size: 0.64rem; color: var(--cinza); margin-top: 0.15rem; }
 .fz-classes { display: flex; flex-direction: column; gap: 0.35rem; }
-.fz-classe { display: flex; justify-content: space-between; align-items: baseline; padding: 0.5rem 0.75rem; border-radius: 3px; border: 1px solid #e7e5e4; background: white; }
+.fz-classe { display: flex; justify-content: space-between; align-items: baseline; padding: 0.5rem 0.75rem; border-radius: 3px; border: 1px solid var(--borda); background: white; }
 .fz-classe .n { font-size: 0.85rem; }
 .fz-classe .v { font-weight: 700; font-size: 0.95rem; }
 .fz-classe.rec { border-left: 3px solid #047857; } .fz-classe.rec .v { color: #047857; }
@@ -599,60 +646,60 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .fz-classe.inv { border-left: 3px solid #1d4ed8; } .fz-classe.inv .v { color: #1d4ed8; }
 #fz-apagar { margin-top: 1rem; }
 #fz-cats { margin-top: 1rem; }
-#t-livro-wrap { border-left: 2px solid #225437; padding-left: 0.75rem; margin-bottom: 0.75rem; }
+#t-livro-wrap { border-left: 2px solid var(--tinta); padding-left: 0.75rem; margin-bottom: 0.75rem; }
 
 /* ===== Nota fiscal anexada ===== */
-.anexos-bloco { border-top: 1px solid #e7e5e4; margin-top: 0.9rem; padding-top: 0.7rem; }
+.anexos-bloco { border-top: 1px solid var(--borda); margin-top: 0.9rem; padding-top: 0.7rem; }
 .anexo-linha { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.5rem; align-items: center;
-  padding: 0.5rem 0.6rem; border: 1px solid #e7e5e4; border-radius: 3px; margin-bottom: 0.35rem; background: white; cursor: pointer; }
-.anexo-linha:active { background: #f5f5f4; }
+  padding: 0.5rem 0.6rem; border: 1px solid var(--borda); border-radius: 3px; margin-bottom: 0.35rem; background: white; cursor: pointer; }
+.anexo-linha:active { background: var(--fraco); }
 .ax-icone { font-size: 1.1rem; }
 .ax-nome { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ax-tam { font-size: 0.64rem; color: #78716c; white-space: nowrap; }
+.ax-tam { font-size: 0.64rem; color: var(--cinza); white-space: nowrap; }
 .ax-tirar { background: transparent; border: none; font-size: 1.2rem; color: #991b1b; padding: 0 0.25rem; line-height: 1; }
 .anexo-view .modal-content, .anexo-view { max-width: 42rem; }
 .anexo-corpo { padding: 0.75rem; text-align: center; }
 /* width e não max-width: dentro da área de zoom é a largura do conteúdo que
    cresce, e a foto tem de crescer junto. */
 .ax-img { display: block; width: 100%; height: auto; border-radius: 3px; }
-.ax-carregando { font-size: 0.75rem; color: #78716c; padding: 1.5rem 0; }
+.ax-carregando { font-size: 0.75rem; color: var(--cinza); padding: 1.5rem 0; }
 .ax-abrir { display: inline-block; text-decoration: none; padding: 0.6rem 1rem; }
-.item-anexo { font-size: 0.7rem; color: #57534e; }
-.ax-pdf { width: 100%; height: 60vh; border: 1px solid #e7e5e4; border-radius: 3px; background: #f5f5f4; }
+.item-anexo { font-size: 0.7rem; color: var(--cinza); }
+.ax-pdf { width: 100%; height: 60vh; border: 1px solid var(--borda); border-radius: 3px; background: var(--fraco); }
 .ax-acoes { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 0.75rem; }
 .ax-acoes button { padding: 0.7rem 1.1rem; }
-.ax-pagina { display: block; width: 100%; height: auto; border: 1px solid #e7e5e4; border-radius: 3px; margin-bottom: 0.5rem; background: white; }
+.ax-pagina { display: block; width: 100%; height: auto; border: 1px solid var(--borda); border-radius: 3px; margin-bottom: 0.5rem; background: white; }
 
 /* Área de leitura da nota. O conteúdo cresce em largura conforme o zoom e a
    caixa rola nos dois sentidos — é isso que faz a ampliação ser navegável em
    vez de só cortar a nota. touch-action pan permite arrastar com um dedo e
    ainda deixa a pinça de dois dedos chegar ao app. */
 .ax-zoom { max-height: 62vh; overflow: auto; -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y; background: #f5f5f4; border-radius: 3px; }
+  touch-action: pan-x pan-y; background: var(--fraco); border-radius: 3px; }
 .ax-conteudo { width: 100%; transform-origin: 0 0; }
 .ax-lupa { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; }
 .ax-lupa-btn { min-width: 2.6rem; padding: 0.55rem 0.8rem; font-size: 1rem; line-height: 1;
-  border: 1px solid #d6d3d1; border-radius: 3px; background: #fafaf9; color: #1c1917; }
-.ax-lupa-btn:active { background: #e7e5e4; }
+  border: 1px solid var(--borda); border-radius: 3px; background: var(--fundo); color: var(--tinta); }
+.ax-lupa-btn:active { background: var(--borda); }
 .ax-cabe { font-size: 0.72rem; min-width: 0; }
-.ax-nivel { min-width: 3.2rem; text-align: center; font-size: 0.78rem; color: #57534e; }
-.ax-dica { font-size: 0.66rem; color: #78716c; margin-top: 0.35rem; }
+.ax-nivel { min-width: 3.2rem; text-align: center; font-size: 0.78rem; color: var(--cinza); }
+.ax-dica { font-size: 0.66rem; color: var(--cinza); margin-top: 0.35rem; }
 .ax-baixar { display: inline-block; text-decoration: none; text-align: center; }
 
 /* Aviso de versão nova: o app avisa sozinho, em vez de exigir fechar e abrir */
 .atualizacao { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1.25rem;
-  background: #225437; color: #fafaf9; }
+  background: var(--tinta); color: var(--fundo); }
 .atualizacao[hidden] { display: none; }
 .at-texto { flex: 1; font-size: 0.85rem; }
-.at-btn { background: #fafaf9; color: #225437; border: none; border-radius: 3px;
-  padding: 0.4rem 0.85rem; font-family: 'DM Mono', monospace; font-size: 0.72rem; font-weight: 500; flex-shrink: 0; }
-.at-depois { background: transparent; border: none; color: #cce2d5; font-size: 1.3rem;
+.at-btn { background: var(--fundo); color: var(--tinta); border: none; border-radius: 3px;
+  padding: 0.4rem 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; font-weight: 500; flex-shrink: 0; }
+.at-depois { background: transparent; border: none; color: var(--borda); font-size: 1.3rem;
   padding: 0 0.5rem; line-height: 1; flex-shrink: 0; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; justify-content: center; }
 
 /* Instrução da agenda no calendário: é passo a passo, e passo a passo se lê
    melhor numerado e com respiro do que num parágrafo corrido. */
-.ag-texto { padding: 0 1rem; font-size: 0.86rem; line-height: 1.5; color: #292524; }
+.ag-texto { padding: 0 1rem; font-size: 0.86rem; line-height: 1.5; color: var(--tinta); }
 .ag-texto p { margin: 0.7rem 0; }
 .ag-destaque { color: #92400e; }
 .ag-passos { margin: 0.6rem 0 0.9rem; padding-left: 1.2rem; }
@@ -663,12 +710,12 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .ag-link { display: block; text-decoration: none; text-align: center; }
 .ag-resumo { color: #92400e; font-size: 0.78rem; }
 .ag-texto details { margin-top: 0.6rem; }
-.ag-texto summary { cursor: pointer; color: #57534e; }
+.ag-texto summary { cursor: pointer; color: var(--cinza); }
 .ag-texto textarea { width: 100%; font-size: 0.7rem; font-family: inherit; margin-top: 0.5rem; }
-.link-btn { background: none; border: 0; padding: 0; color: #225437; text-decoration: underline; font: inherit; cursor: pointer; }
-.mf-versao { display: block; margin-top: 0.35rem; font-size: 0.62rem; color: #78716c; }
-.ag-diag-caixa { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid #e7e5e4; }
-.ag-diag { font-size: 0.6rem; color: #57534e; word-break: break-all; background: #f5f5f4;
+.link-btn { background: none; border: 0; padding: 0; color: var(--tinta); text-decoration: underline; font: inherit; cursor: pointer; }
+.mf-versao { display: block; margin-top: 0.35rem; font-size: 0.62rem; color: var(--cinza); }
+.ag-diag-caixa { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--borda); }
+.ag-diag { font-size: 0.6rem; color: var(--cinza); word-break: break-all; background: var(--fraco);
   padding: 0.4rem 0.5rem; border-radius: 6px; margin: 0.4rem 0; }
 .ag-diag.sel { user-select: all; -webkit-user-select: all; }
 
@@ -680,13 +727,13 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    fundo — parecia que não havia campo. Agora tem o mesmo corpo dos outros
    controles da linha de filtros e 44px de altura para o dedo. */
 .busca { width: 100%; min-height: 44px; padding: 0.6rem 2.6rem 0.6rem 0.7rem;
-  border: 1px solid #d6d3d1; border-radius: 3px; background: white;
-  font-family: 'DM Mono', monospace; font-size: 0.85rem; color: #225437;
+  border: 1px solid var(--borda); border-radius: 3px; background: white;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--tinta);
   -webkit-appearance: none; appearance: none; }
 .busca::-webkit-search-cancel-button { display: none; }
-.busca:focus { outline: 2px solid #225437; outline-offset: -2px; }
+.busca:focus { outline: 2px solid var(--tinta); outline-offset: -2px; }
 .busca-x { position: absolute; right: 0.15rem; top: 50%; transform: translateY(-50%);
-  background: none; border: 0; font-size: 1.5rem; line-height: 1; color: #57534e;
+  background: none; border: 0; font-size: 1.5rem; line-height: 1; color: var(--cinza);
   padding: 0 0.6rem; cursor: pointer; min-height: 44px; min-width: 44px;
   display: inline-flex; align-items: center; justify-content: center; }
 
@@ -697,58 +744,58 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    errado, está incompleto — e quem lê precisa saber disso antes de decidir. */
 .cr-falta { margin-top: 0.5rem; font-size: 0.72rem; color: #fde047; line-height: 1.5;
   background: rgba(0, 0, 0, 0.22); border-radius: 0.4rem; padding: 0.4rem 0.55rem; }
-.cr-venda { margin-top: 0.5rem; font-size: 0.72rem; color: #d6e4da; line-height: 1.5; }
+.cr-venda { margin-top: 0.5rem; font-size: 0.72rem; color: var(--borda); line-height: 1.5; }
 .cr-venda .mg-ok { color: #86efac; }
 .cr-venda .mg-ruim { color: #fca5a5; }
 
 /* GMD mês a mês: uma linha por mês, barra proporcional ao maior do período.
    Comparar meses é comparar entre si — escala fixa esconderia a diferença
    justamente quando todos estão baixos. */
-.gmd-mes { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px;
+.gmd-mes { background: #fff; border: 1px solid var(--borda); border-radius: 12px;
   padding: 0.7rem 0.8rem; margin-bottom: 0.9rem; }
-.gm-titulo { font-size: 0.7rem; color: #57534e; margin-bottom: 0.5rem; }
+.gm-titulo { font-size: 0.7rem; color: var(--cinza); margin-bottom: 0.5rem; }
 .gm-linha { display: grid; grid-template-columns: 3.1rem 1fr 3.2rem 1.6rem;
   align-items: center; gap: 0.4rem; padding: 0.15rem 0; }
-.gm-mes { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: #57534e; }
-.gm-barra { background: #f5f5f4; border-radius: 4px; height: 0.7rem; overflow: hidden; }
-.gm-barra i { display: block; height: 100%; border-radius: 4px; background: #57534e; }
+.gm-mes { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; color: var(--cinza); }
+.gm-barra { background: var(--fraco); border-radius: 4px; height: 0.7rem; overflow: hidden; }
+.gm-barra i { display: block; height: 100%; border-radius: 4px; background: var(--cinza); }
 .gm-barra i.gmd-low { background: #dc2626; }
 .gm-barra i.gmd-mid { background: #f59e0b; }
 .gm-barra i.gmd-good { background: #16a34a; }
 .gm-barra i.gmd-great { background: #15803d; }
 .gm-barra i.gm-neg { background: #991b1b; }
-.gm-val { font-family: 'DM Mono', monospace; font-size: 0.74rem; text-align: right; }
+.gm-val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem; text-align: right; }
 .gm-val.gm-neg-txt { color: #b91c1c; }
-.gm-n { font-family: 'DM Mono', monospace; font-size: 0.68rem; color: #78716c; text-align: right; }
-.gm-geral { text-align: center; padding: 0.3rem 0 0.7rem; border-bottom: 1px solid #f5f5f4;
+.gm-n { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; color: var(--cinza); text-align: right; }
+.gm-geral { text-align: center; padding: 0.3rem 0 0.7rem; border-bottom: 1px solid var(--fraco);
   margin-bottom: 0.5rem; }
-.gg-rot { font-size: 0.68rem; color: #78716c; }
+.gg-rot { font-size: 0.68rem; color: var(--cinza); }
 .gg-val { font-size: 1.9rem; font-weight: 600; line-height: 1.15; }
 .gg-val.gmd-low { color: #dc2626; } .gg-val.gmd-mid { color: #b45309; }
 .gg-val.gmd-good { color: #16a34a; } .gg-val.gmd-great { color: #15803d; }
-.gg-det { font-size: 0.68rem; color: #78716c; }
+.gg-det { font-size: 0.68rem; color: var(--cinza); }
 .gm-linha-pes .gm-mes { font-size: 0.66rem; }
 .gm-linha-pes { grid-template-columns: 5.4rem 1fr 3.2rem 1.6rem; }
 
 /* Blocos que abrem e fecham. Fechado, o cabeçalho ainda carrega o número que
    resume o bloco — a tela encurta sem a informação sair dela. */
-.dobra { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px;
+.dobra { background: #fff; border: 1px solid var(--borda); border-radius: 12px;
   margin-bottom: 0.45rem; overflow: hidden; }
 .dobra-cab { display: grid; grid-template-columns: 1fr auto 1.1rem;
   grid-template-areas: "tit num seta" "sub num seta"; align-items: center;
   gap: 0 0.5rem; padding: 0.5rem 0.75rem; cursor: pointer; list-style: none;
   min-height: 44px; }
 .dobra-cab::-webkit-details-marker { display: none; }
-.dc-tit { grid-area: tit; font-size: 0.68rem; color: #57534e; }
-.dc-sub { grid-area: sub; font-size: 0.68rem; color: #78716c; }
-.dc-num { grid-area: num; font-size: 1.05rem; font-weight: 600; color: #1c1917;
+.dc-tit { grid-area: tit; font-size: 0.68rem; color: var(--cinza); }
+.dc-sub { grid-area: sub; font-size: 0.68rem; color: var(--cinza); }
+.dc-num { grid-area: num; font-size: 1.05rem; font-weight: 600; color: var(--tinta);
   text-align: right; white-space: nowrap; }
 .dc-num.dc-alerta { color: #b91c1c; }
 .dobra-seta { grid-area: seta; width: 0.5rem; height: 0.5rem; justify-self: end;
-  border-right: 2px solid #78716c; border-bottom: 2px solid #78716c;
+  border-right: 2px solid var(--cinza); border-bottom: 2px solid var(--cinza);
   transform: rotate(45deg); transition: transform .15s; }
 .dobra[open] .dobra-seta { transform: rotate(-135deg); }
-.dobra-corpo { padding: 0 0.8rem 0.7rem; border-top: 1px solid #f5f5f4; }
+.dobra-corpo { padding: 0 0.8rem 0.7rem; border-top: 1px solid var(--fraco); }
 /* Dentro de um bloco dobrável, as caixas internas perdem a moldura própria:
    moldura dentro de moldura vira ruído numa tela de celular. */
 .dobra-corpo .gmd-mes, .dobra-corpo .category-breakdown { border: 0; padding: 0;
@@ -765,7 +812,7 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .seg-wrap { position: relative; }
 .seg-wrap::after { content: ''; position: absolute; right: 0; top: 0; bottom: 1rem;
   width: 2.2rem; pointer-events: none; opacity: 0; transition: opacity .15s;
-  background: linear-gradient(to left, #fafaf9 35%, rgba(250,250,249,0)); }
+  background: linear-gradient(to left, var(--fundo) 35%, rgba(250,250,249,0)); }
 .seg-wrap.tem-mais::after { opacity: 1; }
 
 /* Tela que ensina a refazer o atalho da tela de início. O logo vem grande e
@@ -774,25 +821,25 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .ic-alvo { text-align: center; margin-bottom: 0.9rem; }
 .ic-logo { width: 96px; height: 96px; border-radius: 22px; display: block; margin: 0 auto;
   box-shadow: 0 2px 10px rgba(34, 84, 55, 0.25); }
-.ic-legenda { font-size: 0.68rem; color: #57534e; margin: 0.45rem 0 0;
+.ic-legenda { font-size: 0.68rem; color: var(--cinza); margin: 0.45rem 0 0;
   text-transform: uppercase; letter-spacing: 0.1em; }
-.ic-motivo { font-size: 0.88rem; line-height: 1.5; color: #44403c; margin: 0 0 0.9rem; }
+.ic-motivo { font-size: 0.88rem; line-height: 1.5; color: var(--tinta); margin: 0 0 0.9rem; }
 .ic-passos { margin: 0 0 0.9rem; padding-left: 1.25rem; }
 .ic-passos li { font-size: 0.92rem; line-height: 1.5; margin-bottom: 0.7rem; }
-.ic-calma { display: block; font-size: 0.78rem; color: #57534e; margin-top: 0.2rem; }
-.ic-end { background: #f5f5f4; border-left: 3px solid #225437; padding: 0.6rem 0.7rem;
-  font-size: 0.85rem; color: #225437; margin: 0 0 0.7rem; word-break: break-all; }
+.ic-calma { display: block; font-size: 0.78rem; color: var(--cinza); margin-top: 0.2rem; }
+.ic-end { background: var(--fraco); border-left: 3px solid var(--tinta); padding: 0.6rem 0.7rem;
+  font-size: 0.85rem; color: var(--tinta); margin: 0 0 0.7rem; word-break: break-all; }
 #ic-copiar { width: 100%; }
 
 /* Atividades da fazenda: uma linha por livro de dinheiro, com a contagem ao
    lado do nome. O número é o que decide se dá para apagar sem perder nada. */
 .at-linha { display: flex; align-items: center; justify-content: space-between;
-  gap: 0.6rem; padding: 0.6rem 0; border-bottom: 1px solid #f5f5f4; }
+  gap: 0.6rem; padding: 0.6rem 0; border-bottom: 1px solid var(--fraco); }
 .at-info { min-width: 0; }
 .at-info b { display: block; font-size: 0.95rem; }
-.at-n { display: block; font-size: 0.68rem; color: #57534e; margin-top: 0.15rem; }
+.at-n { display: block; font-size: 0.68rem; color: var(--cinza); margin-top: 0.15rem; }
 .at-fixa { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em;
-  color: #78716c; background: #f5f5f4; padding: 0.2rem 0.45rem; border-radius: 999px; }
+  color: var(--cinza); background: var(--fraco); padding: 0.2rem 0.45rem; border-radius: 999px; }
 .at-botoes { display: flex; gap: 0.35rem; flex-shrink: 0; }
 .at-botoes .btn-small { min-height: 40px; padding: 0.4rem 0.7rem; }
 #at-criar { width: 100%; margin-top: 0.6rem; }
@@ -818,14 +865,14 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    não se confunda com os campos do formulário em volta — são a mesma decisão,
    repartida em várias linhas. */
 #t-datas, #m-datas { margin: 0.1rem 0 0.5rem; padding: 0.5rem 0.65rem 0.7rem;
-  border-radius: 10px; background: #fafaf9; border: 1px solid #e7e5e4; }
+  border-radius: 10px; background: var(--fundo); border: 1px solid var(--borda); }
 #t-datas label, #m-datas label { margin-top: 0.5rem; }
 #t-datas label:first-child, #m-datas label:first-child { margin-top: 0; }
 
 /* ESTOQUE DE GADO, EM CABEÇAS. O saldo é o número que a pessoa veio ver, então
    ele vem primeiro e grande; a conta que o produziu fica embaixo, aberta, para
    que ninguém precise acreditar — dá para conferir linha por linha. */
-.rs-caixa { background: #225437; color: #fafaf9; border-radius: 3px; padding: 1rem 1.1rem 0.9rem; }
+.rs-caixa { background: var(--tinta); color: var(--fundo); border-radius: 3px; padding: 1rem 1.1rem 0.9rem; }
 .rs-caixa.rs-negativo { background: #7f1d1d; }
 .rs-cab { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
 .rs-saldo { font-family: 'Playfair Display', Georgia, serif; font-size: 2.4rem;
@@ -842,7 +889,7 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .rs-linha.rs-sai .rs-n { color: #fecaca; }
 .rs-nada { font-size: 0.72rem; opacity: 0.6; }
 .rs-nota { margin: 0.7rem 0 0; font-size: 0.66rem; line-height: 1.5; opacity: 0.8; }
-.rs-vazio { padding: 1.1rem; background: white; border: 1px solid #e7e5e4; border-radius: 3px; }
+.rs-vazio { padding: 1.1rem; background: white; border: 1px solid var(--borda); border-radius: 3px; }
 .rs-vazio p { margin: 0 0 0.6rem; font-size: 0.88rem; line-height: 1.55; }
 .rs-vazio .eyebrow { margin-bottom: 0.35rem; }
 .rs-vazio .btn-secondary { width: 100%; margin-top: 0.3rem; }
@@ -851,16 +898,16 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 /* Quantos lançamentos a atividade tem para exportar. Fica no fim da linha,
    discreto: é informação de conferência, não é o nome do botão. */
 .menu-n { margin-left: auto; padding: 0.1rem 0.4rem; border-radius: 999px;
-  background: #e7e5e4; color: #44403c; font-size: 0.72rem; }
+  background: var(--borda); color: var(--tinta); font-size: 0.72rem; }
 .cv-titulo { margin: 1.1rem 0 0.2rem; font-size: 0.82rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.03em; color: #57534e; }
+  text-transform: uppercase; letter-spacing: 0.03em; color: var(--cinza); }
 .cv-titulo.cv-grave-t { color: #b91c1c; }
 .cv-linha { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.2rem;
-  border-bottom: 1px solid #e7e5e4; }
+  border-bottom: 1px solid var(--borda); }
 .cv-linha.cv-grave { border-left: 3px solid #b91c1c; padding-left: 0.55rem; }
 .cv-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
 .cv-quem b { font-size: 0.85rem; line-height: 1.3; overflow-wrap: anywhere; }
-.cv-quem span { font-size: 0.72rem; color: #57534e; }
+.cv-quem span { font-size: 0.72rem; color: var(--cinza); }
 .cv-valor { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.9rem;
   white-space: nowrap; }
 .cv-linha .btn-small { min-height: 40px; white-space: nowrap; }
@@ -873,10 +920,10 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    para ser CONFERIDO de relance, não decorativo. Quando o texto não dá um
    valor, vira aviso — vermelho, porque salvar ali não ia dar em nada. */
 .valor-lido { margin: 0.25rem 0 0; font-variant-numeric: tabular-nums;
-  font-weight: 600; color: #292524; }
+  font-weight: 600; color: var(--tinta); }
 .valor-lido.valor-erro { font-weight: 500; color: #b91c1c; }
 
-.busca-vazia { padding: 1.2rem 0.5rem; text-align: center; color: #57534e;
+.busca-vazia { padding: 1.2rem 0.5rem; text-align: center; color: var(--cinza);
   font-size: 0.8rem; line-height: 1.5; }
 
 /* Carência de medicamento. Vermelho e na linha do animal, porque a pergunta
@@ -884,10 +931,10 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    o cadastro de cada um. */
 .car-tarja { color: #b91c1c; font-size: 0.66rem; margin-top: 0.2rem; }
 .car-linha { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.4rem;
-  align-items: baseline; padding: 0.3rem 0; border-bottom: 1px solid #f5f5f4; }
+  align-items: baseline; padding: 0.3rem 0; border-bottom: 1px solid var(--fraco); }
 .car-linha:last-child { border-bottom: none; }
 .car-brinco { font-weight: 600; font-size: 0.9rem; }
-.car-med { font-size: 0.68rem; color: #57534e; }
+.car-med { font-size: 0.68rem; color: var(--cinza); }
 .car-quando { font-size: 0.68rem; color: #b91c1c; text-align: right; }
 .car-aviso { color: #b91c1c; font-size: 0.72rem; margin-top: 0.3rem; line-height: 1.45; }
 .car-ok { color: #4d7c0f; font-size: 0.72rem; margin-top: 0.3rem; }
@@ -896,7 +943,7 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    mesma linguagem do cartão pontilhado lá em cima: é projeção de um GMD
    informado à mão, não peso medido, e confundir os dois é pior do que não
    mostrar. */
-.item-side .aux.est-linha { color: #2f6b46; border-top: 1px dashed #b9cfc0;
+.item-side .aux.est-linha { color: var(--tinta); border-top: 1px dashed var(--borda);
   margin-top: 0.2rem; padding-top: 0.15rem; }
 
 /* A receber: a mesma forma do "A pagar", no sentido contrário. Verde porque é
@@ -926,20 +973,20 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    com um toque. Esta abre, e a busca dela ignora acento e maiúscula. */
 .cat-row { position: relative; }
 .cat-abrir { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 44px;
-  background: #f5f5f4; border: 0; border-radius: 0 3px 3px 0; color: #225437;
+  background: var(--fraco); border: 0; border-radius: 0 3px 3px 0; color: var(--tinta);
   font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .cat-row input { padding-right: 50px; }
-.cat-lista { border: 2px solid #225437; border-radius: 3px; background: #fff;
+.cat-lista { border: 2px solid var(--tinta); border-radius: 3px; background: #fff;
   max-height: 16rem; overflow-y: auto; margin-top: -0.2rem; }
 .cat-lista[hidden] { display: none; }
 .cat-item { display: block; width: 100%; text-align: left; background: none;
-  border: 0; border-bottom: 1px solid #f5f5f4; padding: 0.7rem 0.8rem;
-  font-family: 'Fraunces', serif; font-size: 0.95rem; color: #225437;
+  border: 0; border-bottom: 1px solid var(--fraco); padding: 0.7rem 0.8rem;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.95rem; color: var(--tinta);
   min-height: 44px; cursor: pointer; }
 .cat-item:last-child { border-bottom: 0; }
 .cat-item:active { background: #ecfdf5; }
 .cat-item b { color: #15803d; }
-.cat-vazia { padding: 0.8rem; font-size: 0.82rem; color: #57534e; }
+.cat-vazia { padding: 0.8rem; font-size: 0.82rem; color: var(--cinza); }
 
 /* Mês que ainda não fechou: só a parte já pesada entrou na conta, e o número
    muda na próxima pesagem. Marcado de leve — é informação, não alarme. */
@@ -962,14 +1009,18 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
    número, não para disputar a atenção com ele. Sobe em verde, desce em
    vermelho, e o que não é variação (a faixa do GMD, "há 7 dias") fica cinza,
    para que cor signifique sempre a mesma coisa. */
-.stat-delta { font-family: 'DM Mono', monospace; font-size: 0.62rem; line-height: 1.25;
+/* A LINHA DE APOIO DO CARTÃO, LEGÍVEL SOBRE PAPEL.
+   Ela nasceu para fundo escuro: verde-claro e vermelho-claro, que sumiam
+   quando o cartão virou branco. Número de apoio ilegível é pior do que número
+   ausente — ele está lá dizendo algo que ninguém consegue ler. */
+.stat-delta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; line-height: 1.25;
   margin-top: 0.15rem; letter-spacing: 0.02em; }
-.stat-delta.sobe { color: #86efac; }
-.stat-delta.desce { color: #fca5a5; }
-.stat-delta.igual, .stat-delta.nota { color: #cce2d5; }
+.stat-delta.sobe { color: var(--bom); }
+.stat-delta.desce { color: var(--ruim); }
+.stat-delta.igual, .stat-delta.nota { color: var(--cinza); }
 
 /* "1ª pesagem" não é um número: não pode ter a cara de um. */
-.wt-row .gmd .wt-nota { font-style: normal; font-size: 0.68rem; color: #a8a29e; }
+.wt-row .gmd .wt-nota { font-style: normal; font-size: 0.68rem; color: var(--cinza); }
 
 /* ============================================================
    TELA GRANDE: COMPUTADOR
@@ -989,8 +1040,8 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
      movimentações por tela, sem mudar nada em cada linha. */
   .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem; background: none; border: 0; }
-  .list > * { border-radius: 10px; border: 1px solid #e7e5e4; background: #fff; }
-  .list > *:last-child { border-bottom: 1px solid #e7e5e4; }
+  .list > * { border-radius: 10px; border: 1px solid var(--borda); background: #fff; }
+  .list > *:last-child { border-bottom: 1px solid var(--borda); }
 
   /* Os cartões do topo cabem todos numa linha só. */
   .stats-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -1006,7 +1057,7 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
   /* O dedo não passa por cima de nada; o ponteiro do mouse, sim. A linha
      responde ao ponteiro para que se saiba onde o clique vai cair. */
   .list-item:hover, .transaction-item:hover, .wt-row:hover,
-  .ap-linha:hover { background: #f5f5f4; }
+  .ap-linha:hover { background: var(--fraco); }
 
   /* O botão + flutuante sai de cima da lista e vai para a margem, ao lado da
      coluna: no canto do monitor ele perderia a ligação com o conteúdo, e em
@@ -1017,19 +1068,19 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 
 /* O rebanho em dinheiro. A conta aparece embaixo do número para que ninguém
    precise acreditar: arrobas vezes preço, com o rendimento à vista. */
-.vr-conta { font-size: 0.8rem; color: #44403c; }
-.vr-base { font-size: 0.68rem; color: #78716c; margin-top: 0.15rem; }
+.vr-conta { font-size: 0.8rem; color: var(--tinta); }
+.vr-base { font-size: 0.68rem; color: var(--cinza); margin-top: 0.15rem; }
 /* A ponte entre o que a balança mediu e o que a estimativa projeta para hoje.
    Fica entre a conta e o ganho do período, com a subtração à vista. */
-.vr-hoje { font-size: 0.72rem; color: #57534e; margin-top: 0.45rem; line-height: 1.45; }
+.vr-hoje { font-size: 0.72rem; color: var(--cinza); margin-top: 0.45rem; line-height: 1.45; }
 .vr-ganho { font-size: 0.82rem; margin-top: 0.5rem; padding-top: 0.5rem;
-  border-top: 1px solid #f5f5f4; line-height: 1.45; }
+  border-top: 1px solid var(--fraco); line-height: 1.45; }
 /* O que a margem NÃO inclui, colado nela: lido como lucro, esse número leva a
    decisão errada. */
-.mg-nota { display: block; font-size: 0.62rem; color: #78716c; margin-top: 0.3rem; line-height: 1.4; }
+.mg-nota { display: block; font-size: 0.62rem; color: var(--cinza); margin-top: 0.3rem; line-height: 1.4; }
 /* De onde vem o "Retorno ao mês" dos cartões da simulação. Fora do cartão
    escuro, então na cor das notas de rodapé das outras telas. */
-.sim-nota { font-size: 0.64rem; color: #78716c; line-height: 1.45;
+.sim-nota { font-size: 0.64rem; color: var(--cinza); line-height: 1.45;
   margin: 0.45rem 0 0; padding: 0 0.15rem; }
 
 /* O compartilhar foi recusado pelo aparelho. Fica na tela, em vermelho, porque
@@ -1039,8 +1090,8 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 /* O passo seguinte ao toque fica colado no botão e destacado: é a informação
    que faltava quando o dono achou que o compartilhar tinha falhado por abrir a
    folha do iPhone em vez de ir direto ao Calendário. */
-.ag-passo { background: #f5f5f4; border-left: 3px solid #166534;
-  padding: 0.5rem 0.7rem; margin-top: 0 !important; color: #292524; }
+.ag-passo { background: var(--fraco); border-left: 3px solid #166534;
+  padding: 0.5rem 0.7rem; margin-top: 0 !important; color: var(--tinta); }
 
 /* As grafias que foram somadas numa linha só. O total fica certo, mas quem lê
    precisa saber que há o que arrumar — senão a tela conserta o número e
@@ -1051,9 +1102,9 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: 'DM Mono', mo
 .mc-sug { color: #92400e; margin: 0.6rem 0 0.3rem; }
 .mc-par { display: block; width: 100%; text-align: left; margin-bottom: 0.3rem; font-size: 0.8rem; }
 .mc-linha { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center;
-  padding: 0.45rem 0; border-bottom: 1px solid #f0efec; font-size: 0.85rem; }
+  padding: 0.45rem 0; border-bottom: 1px solid var(--borda); font-size: 0.85rem; }
 .mc-nome { font-weight: 600; }
-.mc-n { font-size: 0.7rem; color: #78716c; white-space: nowrap; }
+.mc-n { font-size: 0.7rem; color: var(--cinza); white-space: nowrap; }
 .mc-grafias { grid-column: 2 / -1; font-size: 0.66rem; color: #92400e; }
-.mc-resumo { background: #f5f5f4; border-left: 3px solid #166534; padding: 0.5rem 0.7rem;
+.mc-resumo { background: var(--fraco); border-left: 3px solid #166534; padding: 0.5rem 0.7rem;
   margin: 0.6rem 0; font-size: 0.78rem; }

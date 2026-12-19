@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-<meta name="theme-color" content="#225437" />
+<meta name="theme-color" content="#0A0A0A" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="Fazenda J.S" />
@@ -20,7 +20,6 @@
 <link rel="apple-touch-icon" href="icone-fazenda-js.png" />
 <link rel="icon" type="image/png" href="icon-192.png?v=89" />
 <link rel="stylesheet" href="style.css?v=89" />
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400;1,9..144,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
 </head>
 <body>
 
@@ -64,16 +63,27 @@
   </div>
 </div>
 
+<!-- CABEÇALHO DA LOGO.
+     Faixa preta compacta, logo em recorte circular pequeno. A logo grande fica
+     só na tela de entrada: dentro das telas de trabalho ela roubaria espaço do
+     que importa, que é o número.
+     O ponto de sincronização já existia e já funcionava — verde sincronizado,
+     laranja sem sinal, com o contador de pendências. O que faltava era a
+     PALAVRA: um ponto colorido sozinho não diz a ninguém que o lançamento
+     ainda não saiu do aparelho. -->
 <header class="app-header">
   <div class="brand">
     <img class="brand-logo" src="logo.png" alt="" />
     <div class="brand-text">
-      <h1>Fazenda <span class="italic">J.S</span></h1>
-      <p class="brand-tagline mono">Cultivando o futuro</p>
+      <h1>FAZENDA J.S</h1>
+      <p class="brand-tagline">Cultivando o futuro</p>
     </div>
   </div>
   <div class="hdr-right">
-    <span class="sync-dot" id="sync-dot" title="Sincronização"></span>
+    <span class="sync-pill" id="sync-pill">
+      <span class="sync-dot" id="sync-dot" title="Sincronização"></span>
+      <span class="sync-txt" id="sync-txt">Sincronizado</span>
+    </span>
     <button class="icon-btn" id="btn-menu" aria-label="Menu">⋯</button>
   </div>
 </header>

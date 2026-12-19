@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 124;
+const VERSAO = 125;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -334,6 +334,7 @@ function atualizarPendentes() {
   // preso na fila não tinha como saber. O número vai para o próprio ponto.
   d.dataset.n = pendentes.length;
   d.classList.toggle('recusado', recusados.length > 0);
+  pintarSincronizacao();
   d.title = !pendentes.length ? 'Sincronização'
     // Dizer "aguardando a internet" quando a nuvem está recusando o registro é
     // mandar a pessoa esperar por algo que nunca vai acontecer.
@@ -479,7 +480,35 @@ function parseConfig(text) {
   try { const o = JSON.parse(body); return (o.apiKey && o.projectId) ? o : null; } catch (err) { return null; }
 }
 
-function setSync(on) { const d = $('sync-dot'); d.classList.toggle('on', on); d.classList.toggle('off', !on); }
+// O PONTO GANHOU A PALAVRA AO LADO.
+//
+// O estado já era calculado e já ia para o ponto — verde sincronizado, laranja
+// sem sinal, com o contador de pendências. Mas um ponto colorido sozinho não
+// diz a ninguém que o lançamento ainda está preso no aparelho, e no curral,
+// onde o sinal cai, é justamente isso que precisa ser sabido antes de sair de
+// perto da balança.
+//
+// A palavra sai do MESMO estado do ponto: duas leituras da mesma coisa não
+// podem discordar, e escrever o texto em outro lugar seria o jeito de um dia
+// o ponto dizer verde e a palavra dizer offline.
+function textoDaSincronizacao() {
+  const d = $('sync-dot');
+  if (!d) return '';
+  const n = Number(d.dataset.n || 0);
+  if (d.classList.contains('recusado')) return 'Recusado';
+  if (d.classList.contains('off')) return n ? `${n} na fila` : 'Offline';
+  return n ? `Enviando ${n}` : 'Sincronizado';
+}
+function pintarSincronizacao() {
+  const t = $('sync-txt');
+  if (t) t.textContent = textoDaSincronizacao();
+}
+function setSync(on) {
+  const d = $('sync-dot');
+  d.classList.toggle('on', on);
+  d.classList.toggle('off', !on);
+  pintarSincronizacao();
+}
 window.addEventListener('online', () => { setSync(true); enviarPendentes(); });
 window.addEventListener('offline', () => setSync(false));
 
