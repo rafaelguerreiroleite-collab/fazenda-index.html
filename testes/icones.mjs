@@ -148,6 +148,20 @@ export default async function () {
     man.icons.every(i => ICONES.some(([n]) => n === i.src)),
     man.icons.map(i => i.src).join(' · '));
 
+  // ---------- a imagem precisa de versão na URL ----------
+  //
+  // Os ícones do <link> levavam ?v=; as <img> do cabeçalho e da capa, não. O
+  // dono atualizou para a v125, a logo preta já estava no servidor — e ele
+  // continuou vendo a verde, porque o navegador serve do cache dele quando a
+  // URL não muda. Arquivo trocado com URL igual é arquivo que não chega.
+  t.secao('toda imagem da marca tem versão na URL');
+  const imgs = await pagina.evaluate(`fetch('index.html?m=' + Math.random()).then(r => r.text()).then(h =>
+    (h.match(/<img[^>]+src="[^"]+"/g) || []).map(x => (x.match(/src="([^"]+)"/) || [])[1]))`);
+  const marca = imgs.filter(u => /logo\.png|icone-fazenda|icon-\d|favicon/.test(u));
+  t.conferir('as imagens da marca estão no HTML', marca.length >= 2, imgs.join(' · '));
+  t.conferir('e todas carregam versão na URL',
+    marca.every(u => /\?v=/.test(u)), marca.join(' · '));
+
   await navegador.close();
   await s.fechar();
   return t.fim(errosJS);

@@ -473,15 +473,26 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
 /* ===== SETUP ===== */
 .setup-overlay {
   position: fixed; inset: 0; z-index: 500;
-  background: var(--fundo); overflow-y: auto;
-  padding: calc(env(safe-area-inset-top) + 2rem) 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+  /* Preto de tela cheia: é a capa, e é o que diz ao dono que o aplicativo é
+     dele antes de ele digitar qualquer coisa. */
+  background: var(--tinta); color: var(--sobre-tinta); overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 2.5rem) 1.5rem calc(env(safe-area-inset-bottom) + 2rem);
+  display: flex; align-items: center;
 }
 .setup-overlay[hidden] { display: none; }
-.setup-box { max-width: 26rem; margin: 0 auto; }
-.setup-logo { display: block; height: 5.5rem; width: auto; margin: 0 0 0.75rem; }
-.setup-box h2 { font-size: 1.75rem; font-weight: 800; margin: 0 0 0.25rem; }
+/* A CAPA DO APLICATIVO.
+   É a única tela onde a logo aparece grande: nas telas de trabalho ela rouba
+   espaço do número, que é o que a pessoa veio ver. Aqui não há número nenhum
+   para disputar, e é a primeira coisa que alguém vê ao instalar. */
+.setup-box { max-width: 26rem; margin: 0 auto; text-align: center; }
+.setup-logo { display: block; height: 11rem; width: 11rem; margin: 0 auto 1rem;
+  border-radius: 50%; object-fit: contain; background: var(--tinta); }
+.setup-box h2 { font-size: 1.6rem; font-weight: 700; margin: 0 0 0.3rem;
+  letter-spacing: 0.06em; color: var(--sobre-tinta); }
 .setup-sub { color: var(--cinza); margin: 0 0 1.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; }
-.setup-box label.mono { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); margin: 1rem 0 0.3rem; }
+.setup-box label.mono { text-align: left; display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cinza); margin: 1rem 0 0.3rem; }
+.setup-box .small, .setup-box summary, .setup-box li { color: #b9b9b2; }
+.setup-box details { text-align: left; }
 .setup-box textarea, .setup-box input[type="text"] {
   width: 100%; padding: 0.7rem; border: 2px solid var(--borda); border-radius: 3px;
   background: white; font-size: 0.9rem; color: var(--tinta);
@@ -1222,3 +1233,9 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
    sistema medem diferente das daqui (690). Na tela larga não há barra, e o
    botão continua sendo o caminho. */
 @media (max-width: 760px) { .btn-weigh { display: none; } }
+
+/* Na capa preta o botão principal inverte: preto sobre preto não é botão.
+   Vale só aqui — no resto do aplicativo o fundo é claro e o preto é o que
+   dá o peso de "ação principal". */
+.setup-overlay .btn-primary { background: var(--sobre-tinta); color: var(--tinta); }
+.setup-overlay .setup-error { color: #fca5a5; }
