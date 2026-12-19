@@ -1962,7 +1962,7 @@ function restaurarPeriodos() {
 }
 
 // ===== Navegação =====
-let tab = 'bovinos', seg = 'rebanho', detailAnimal = null, detailItem = null;
+let tab = 'home', seg = 'rebanho', detailAnimal = null, detailItem = null;
 let bovSort = LS.g('fjs-sort-rebanho', 'ident-asc');
 
 // A linha de segmentos rola de lado e não cabe inteira num celular. Duas
@@ -1998,6 +1998,7 @@ function atualizarSombraSeg() {
 function render() {
   sincronizarBusca();
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
+  $('view-home').classList.toggle('active', tab === 'home');
   $('view-bovinos').classList.toggle('active', tab === 'bovinos');
   $('view-aviarios').classList.toggle('active', tab === 'aviarios');
   $('view-fazenda').classList.toggle('active', tab === 'fazenda');
@@ -2012,7 +2013,8 @@ function render() {
     if (seg === 'custos') { $('bov-custos').classList.add('active'); renderCustos(); }
     if (seg === 'estoque') { $(detailItem ? 'stock-detail' : 'bov-estoque').classList.add('active'); detailItem ? renderStockDetail() : renderEstoque(); }
     if (seg === 'financeiro') { $('bov-fin').classList.add('active'); renderFin('bov'); }
-  } else if (tab === 'aviarios') { renderFin('av'); }
+  } else if (tab === 'home') { renderHome(); }
+  else if (tab === 'aviarios') { renderFin('av'); }
   else { renderFazenda(); }
   posicionarResultados();
   // A barra acende junto com a tela, no mesmo render: pintar em outro lugar
@@ -2025,7 +2027,8 @@ function render() {
   atualizarSelo();
   // Vendidas, Mortalidade e Custos não têm nada para adicionar pelo botão +.
   // A aba Fazenda é só leitura: o lançamento se faz na atividade a que pertence.
-  $('fab').hidden = tab === 'bovinos' && ['vendidas', 'mortes', 'custos'].includes(seg);
+  $('fab').hidden = tab === 'home'
+    || (tab === 'bovinos' && ['vendidas', 'mortes', 'custos'].includes(seg));
 }
 
 function renderRebanho() {
@@ -3492,6 +3495,118 @@ function resumoFazenda(period, regime, termo, livros) {
     movimento: receitas + custos
   };
 }
+// ===== Resumo de hoje =====
+//
+// A tela que o aplicativo abre. Antes ele abria no Rebanho, que é tela de
+// trabalho: para saber "como está a fazenda" era preciso visitar três abas e
+// somar de cabeça.
+//
+// REGRA DESTA TELA: ela não calcula nada. Todo número aqui sai da função que
+// já o produz na tela de origem — valorDoRebanho, gmdMedidoDoRebanho,
+// contasAPagar. Resumo que refaz a conta é o jeito mais limpo de a capa
+// discordar do miolo, e aí não há como saber qual das duas mente.
+//
+// E vale a regra de sempre: o que o aplicativo não tem como saber sai como
+// "—", nunca como zero. Zero é uma afirmação.
+function renderHome() {
+  const ativos = animals.filter(noRebanho);
+  $('home-data').textContent = fmtBRfull ? fmtBRfull(todayISO()) : fmtBR(todayISO());
+
+  // ---- os três cartões ----
+  const vr = valorDoRebanho(NaN);
+  const gmdReb = gmdMedidoDoRebanho();
+  const ultima = weighings.filter(w => ativos.some(a => a.id === w.animalId))
+    .map(w => w.date).sort().pop() || null;
+  // A composição do rebanho: a categoria mais numerosa, que é o que o dono
+  // diria se alguém perguntasse "o que você tem aí".
+  const porCat = {};
+  ativos.forEach(a => { const c = (a.cat || '').trim(); if (c) porCat[c] = (porCat[c] || 0) + 1; });
+  const maiorCat = Object.keys(porCat).sort((a, b) => porCat[b] - porCat[a])[0];
+  const arrobasHoje = vr ? (vr.temProjecao ? vr.arrobasHoje : vr.arrobas) : null;
+  const valorHoje = vr ? (vr.temProjecao ? vr.valorHoje : vr.valor) : null;
+  const cartao = (valor, rotulo, apoio) =>
+    `<div class="stat-card"><div class="stat-value">${valor}</div>`
+    + `<div class="stat-label">${rotulo}</div>`
+    + (apoio ? `<div class="stat-delta nota">${apoio}</div>` : '') + '</div>';
+  $('home-cards').innerHTML =
+    cartao(String(ativos.length), 'Animais',
+      maiorCat ? `${porCat[maiorCat]} ${esc(maiorCat.toLowerCase())}${porCat[maiorCat] > 1 ? 's' : ''}` : '')
+    + cartao(arrobasHoje != null ? fmtN(arrobasHoje, 0) + ' @' : '—', 'Peso estimado',
+      // Sem preço informado não há valor: dizer R$ 0 seria afirmar que o
+      // rebanho não vale nada.
+      valorHoje != null ? fmtRSgrande(valorHoje) : 'informe o preço da @ em Custos')
+    + cartao(gmdReb != null ? fmtN(gmdReb, 2) : '—', 'GMD últ. pesagem',
+      ultima ? `kg/dia · ${fmtBR(ultima)}` : 'faltam duas pesagens');
+
+  // ---- a faixa de atenção, só quando há o que atender ----
+  //
+  // Faixa que aparece sempre vira moldura e ninguém lê. Ela só existe quando
+  // há pendência de verdade, e diz QUAL é — "atenção" sozinho não serve para
+  // nada.
+  const avisos = [];
+  if (vr && vr.peloRebanho > 0) {
+    avisos.push(`${vr.peloRebanho} animal(is) com uma pesagem só — sem GMD próprio`);
+  }
+  const PARADO = 60;
+  const parados = ativos.filter(a => {
+    const ws = wOf(a.id);
+    if (!ws.length) return false;
+    return daysBetween(ws[ws.length - 1].date, todayISO()) > PARADO;
+  });
+  if (parados.length) {
+    const maisVelha = parados.map(a => wOf(a.id).pop().date).sort()[0];
+    avisos.unshift(`${parados.length} animal(is) sem pesar desde ${fmtBR(maisVelha)}`);
+  }
+  const semPesar = ativos.filter(a => !wOf(a.id).length).length;
+  if (semPesar) avisos.push(`${semPesar} animal(is) nunca pesado(s)`);
+  const vencidas = LIVROS.flatMap(b => contasAPagar(arrLivro(b))).filter(x => x.dias < 0);
+  if (vencidas.length) {
+    avisos.unshift(`${vencidas.length} conta(s) vencida(s) · ${fmtRS(vencidas.reduce((s, x) => s + (Number.isFinite(x.amount) ? x.amount : 0), 0))}`);
+  }
+  $('home-atencao').hidden = !avisos.length;
+  if (avisos.length) {
+    $('home-atencao').innerHTML = '<p class="ha-rot">ATENÇÃO</p>'
+      + `<p class="ha-um">${esc(avisos[0])}</p>`
+      + avisos.slice(1).map(a => `<p class="ha-mais">${esc(a)}</p>`).join('');
+  }
+
+  // ---- o financeiro do mês, livro por livro ----
+  const regime = regimeAtual();
+  const mes = todayISO().slice(0, 7);
+  const saldoMes = b => arrLivro(b).reduce((s, t) => {
+    if (!Number.isFinite(t.amount)) return s;
+    const q = dataDoRegime(t, regime);
+    if (!q || q.slice(0, 7) !== mes) return s;
+    return s + (t.type === 'entrada' ? t.amount : -t.amount);
+  }, 0);
+  const comMovimento = LIVROS.filter(b => arrLivro(b).length);
+  $('home-fin').innerHTML = !comMovimento.length ? '' :
+    `<p class="home-caixa-tit">Financeiro — ${esc(rotuloMesCurto ? rotuloMesCurto(mes) : mes)}</p>`
+    + comMovimento.map(b => {
+      const v = saldoMes(b);
+      return `<div class="hf-linha"><span>Saldo ${esc((NOME_LIVRO[b] || b).toLowerCase())}</span>`
+        + `<span class="hf-val ${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${fmtRS(v)}</span></div>`;
+    }).join('');
+
+  // ---- os que mais ganham, para a decisão de venda ----
+  const comGmd = ativos.map(a => {
+    const q = gmdDoAnimal(a, null);          // só o ritmo PRÓPRIO, medido
+    const ws = wOf(a.id);
+    return { a, gmd: q.origem === 'proprio' ? q.gmd : null,
+             peso: ws.length ? ws[ws.length - 1].weight : null };
+  }).filter(x => x.gmd != null).sort((x, y) => y.gmd - x.gmd).slice(0, 4);
+  $('home-gmd-tit').hidden = !comGmd.length;
+  $('home-gmd').innerHTML = comGmd.map(({ a, gmd, peso }) =>
+    `<div class="list-item" data-animal="${esc(a.id)}">
+       <div class="item-main"><div class="item-title">Brinco ${esc(brincoDe(a))}</div></div>
+       <div class="item-side">
+         <span class="hg-peso">${peso != null ? fmtN(peso, 0) + ' kg' : '—'}</span>
+         <span class="hg-gmd ${gmdCls(gmd)}">${fmtN(gmd, 2)}</span>
+       </div>
+     </div>`).join('');
+  const vazia = !ativos.length && !comMovimento.length;
+  $('home-vazio').hidden = !vazia;
+}
 function renderFazenda() {
   const regime = regimeAtual();
   atualizarOpcoesPeriodo('fz-period', LIVROS.flatMap(b => arrLivro(b)), regime);
@@ -3608,7 +3723,7 @@ function renderFazenda() {
       cabecaDobra('A pagar · fazenda inteira',
         fmtRS(contas.reduce((s, x) => s + x.t.amount, 0)),
         `${contas.length} conta(s)`
-          + (vencidas.length ? ` · ${vencidas.length} vencida(s) · ${fmtRS(vencidas.reduce((s, x) => s + x.t.amount, 0))}` : '')
+          + (vencidas.length ? ` · ${vencidas.length} vencida(s) · ${fmtRS(vencidas.reduce((s, x) => s + (Number.isFinite(x.amount) ? x.amount : 0), 0))}` : '')
           + dizHoje(uF.hoje),
         uF.alerta),
       `${contas.map(({ t, livro, book }) => {
@@ -7834,6 +7949,7 @@ $('set-yield').addEventListener('change', e => {
 // dois estados seria como as duas navegações passariam a discordar.
 function irPara(destino) {
   if (destino === 'pesagem') { closeAllM(); openWeighMode(); return; }
+  if (destino === 'home') { closeAllM(); tab = 'home'; detailAnimal = null; detailItem = null; render(); return; }
   if (destino === 'financeiro') { abrirEscolhaFinanceiro(); return; }
   if (destino === 'mais') { closeAllM(); openM('modal-mais'); return; }
   closeAllM();
@@ -7846,7 +7962,8 @@ function irPara(destino) {
 // a todos eles; acender nada enquanto a pessoa está no Aviários faria a barra
 // parecer desligada da tela que está na frente dela.
 function pintarBarra() {
-  const atual = tab !== 'bovinos' ? 'financeiro'
+  const atual = tab === 'home' ? 'home'
+    : tab !== 'bovinos' ? 'financeiro'
     : seg === 'financeiro' ? 'financeiro'
     : seg === 'estoque' ? 'estoque'
     : seg === 'rebanho' ? 'rebanho'

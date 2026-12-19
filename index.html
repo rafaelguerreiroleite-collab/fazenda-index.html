@@ -396,6 +396,27 @@
 </section>
 
 
+<!-- RESUMO DE HOJE.
+     O aplicativo abria direto no Rebanho, que é uma tela de trabalho: para
+     saber "como está a fazenda" era preciso visitar três abas e somar de
+     cabeça. Aqui estão os números que respondem isso de relance, todos já
+     calculados por funções que existem — nenhuma conta nova nasceu nesta
+     tela, e nenhum número aparece aqui que não apareça também no lugar
+     de origem dele. -->
+<section class="view" id="view-home">
+  <h2 class="home-tit">Resumo de hoje</h2>
+  <p class="home-data mono" id="home-data"></p>
+  <div class="stats-row" id="home-cards"></div>
+  <div class="home-atencao" id="home-atencao" hidden></div>
+  <div class="home-caixa" id="home-fin"></div>
+  <h3 class="home-sub" id="home-gmd-tit" hidden>Rebanho — maiores GMD</h3>
+  <div class="list" id="home-gmd"></div>
+  <div class="empty" id="home-vazio" hidden>
+    <p class="eyebrow mono">Nada lançado ainda</p>
+    <p>Comece pesando o lote no botão <b>PESAGEM</b>, aqui embaixo.</p>
+  </div>
+</section>
+
 <section class="view" id="view-fazenda">
   <div class="filter-row one">
     <select id="fz-period">
@@ -1224,7 +1245,9 @@ BR002,15/01/2025,340,Bezerro,</pre>
      Custos fora da tela, sem pista nenhuma de que existiam. Aqui as cinco
      posições que o polegar alcança ficam fixas, e PESAGEM é a do meio porque
      é a que se usa no curral, de pé, com uma mão só segurando o celular. -->
-<nav class="barra" id="barra" aria-label="Navegação">
+<nav class="barra barra-6" id="barra" aria-label="Navegação">
+  <button type="button" class="barra-item" data-ir="home">
+    <span class="barra-ponto"></span><span class="barra-rot">Resumo</span></button>
   <button type="button" class="barra-item" data-ir="rebanho">
     <span class="barra-ponto"></span><span class="barra-rot">Rebanho</span></button>
   <button type="button" class="barra-item" data-ir="financeiro">
