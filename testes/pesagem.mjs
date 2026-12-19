@@ -93,10 +93,20 @@ export default async function () {
   const naLista = await pagina.evaluate(() => [...document.querySelectorAll('#animal-list .list-item')].map(i => ({
     brinco: i.querySelector('.item-title').textContent,
     peso: i.querySelector('.item-side .value').textContent,
+    quando: i.querySelector('.item-quando').textContent,
     gmd: i.querySelector('.item-side .aux').textContent
   })));
   const l292 = naLista.find(x => x.brinco === '292');
-  t.conferir('lista mostra o último peso', l292.peso === '395 kg', l292.peso);
+  // A LINHA MOSTRA O PESO DE HOJE E DECLARA O DA BALANÇA.
+  //
+  // Aqui estava "395 kg" escrito à mão — a última pesagem. A linha passou a
+  // mostrar a estimativa de hoje (a ficha já mostrava, e os dois números
+  // divergiam a um toque de distância), então o que se cobra agora é a
+  // propriedade: estimativa marcada com "~", e os 395 kg medidos declarados na
+  // mesma linha, com a data. Número decorado não teria avisado nada disso.
+  t.conferir('lista marca a estimativa de hoje com "~"', /^~\d/.test(l292.peso), l292.peso);
+  t.conferir('e declara o peso medido na balança, com a data',
+    /395 kg na balança/.test(l292.quando) && /\d{2}\/\d{2}\/\d{2}/.test(l292.quando), l292.quando);
   t.conferir('lista mostra o GMD', l292.gmd === 'GMD 1,32', l292.gmd);
   t.conferir('animal sem GMD não mostra número solto', naLista.find(x => x.brinco === '295').gmd === '');
 

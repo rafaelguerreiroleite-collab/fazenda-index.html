@@ -157,10 +157,22 @@ export default async function () {
     tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     const mediaCartao = cartao('#bov-stats', 'Média em @');
     const totalCartao = cartao('#bov-stats', 'Total do rebanho');
+    // O PESO QUE A PRÓPRIA TELA MOSTRA, e não um recalculado aqui: os cartões
+    // passaram a mostrar o peso de HOJE, e um peso reimplementado no conferidor
+    // voltaria a divergir na próxima vez que a regra mudasse.
+    const pesoCartao = cartao('#bov-stats', 'Peso médio');
+    const nAnimais = cartao('#bov-stats', 'Animais');
+    // A LINHA DA LISTA, para cruzar com a ficha que se abre a partir dela.
+    const linhaEl = document.querySelector('#animal-list [data-animal="a1"]');
+    const linhaPeso = linhaEl ? linhaEl.querySelector('.item-side .value').textContent : null;
+    const linhaQuando = linhaEl ? linhaEl.querySelector('.item-quando').textContent : null;
     // ficha do animal
     detailAnimal = 'a1'; render();
     const fichaTxt = document.querySelector('#animal-header .meta').textContent;
     const fichaArroba = (fichaTxt.match(/~([\\d.,]+) @/) || [])[1];
+    const fichaPesoEl = [...document.querySelectorAll('#animal-header .metric')]
+      .find(m => m.querySelector('.lbl').textContent.indexOf('Peso') === 0);
+    const fichaPeso = fichaPesoEl ? fichaPesoEl.querySelector('.val').textContent : null;
     detailAnimal = null;
     // mortalidade
     seg = 'mortes'; render();
@@ -175,12 +187,18 @@ export default async function () {
     const previa = document.querySelector('#wm-previa .wp-lado').textContent;
     const previaArroba = (previa.match(/([\\d.,]+) @/) || [])[1];
     document.getElementById('weigh-mode').hidden = true;
+    const lerKg = txt => Number(String(txt).replace(' kg', '').replace(/\\./g, '').replace(',', '.'));
     return {
       rend: settings.yield,
-      esperadoMedia: arrobasDe((260 + 318) / 2, 53),
-      esperadoTotal: arrobasDe(260 + 318, 53),
-      esperadoFicha: arrobasDe(260, 53),
+      // o esperado sai do PESO QUE A TELA DECLARA, passado pela função única
+      esperadoMedia: arrobasDe(lerKg(pesoCartao), 53),
+      esperadoTotal: arrobasDe(lerKg(pesoCartao) * Number(nAnimais), 53),
+      esperadoFicha: arrobasDe(lerKg(fichaPeso), 53),
       esperadoMorte: arrobasDe(275, 53),
+      // A prévia mostra o peso QUE ESTÁ SENDO DIGITADO — 260 kg na balança,
+      // agora. Projetar aqui seria mentir sobre o animal que está no tronco.
+      esperadoPrevia: arrobasDe(260, 53),
+      pesoCartao, nAnimais, fichaPeso, linhaPeso, linhaQuando,
       mediaCartao: lerArroba(mediaCartao), totalCartao: lerArroba(totalCartao),
       fichaArroba: lerArroba(fichaArroba), mortCartao: lerArroba(mortCartao),
       mortLinha: lerArroba(mortLinha), previaArroba: lerArroba(previaArroba)
@@ -188,18 +206,36 @@ export default async function () {
   })()`);
   const perto1 = (a, b) => Math.abs(a - b) < 0.06;   // os textos saem com 1 casa
   t.conferir('o cartão "Média em @" é peso médio × rendimento ÷ 15',
-    perto1(arro.mediaCartao, arro.esperadoMedia), `${arro.mediaCartao} vs ${arro.esperadoMedia}`);
+    perto1(arro.mediaCartao, arro.esperadoMedia),
+    `${arro.mediaCartao} @ vs ${arro.esperadoMedia} @ — do peso que a tela declara, ${arro.pesoCartao}`);
   t.conferir('o cartão "Total do rebanho" é o peso somado pela mesma conta',
     Math.abs(arro.totalCartao - arro.esperadoTotal) < 0.6,
-    `${arro.totalCartao} vs ${arro.esperadoTotal}`);
+    `${arro.totalCartao} @ vs ${arro.esperadoTotal} @ — ${arro.pesoCartao} × ${arro.nAnimais}`);
   t.conferir('a ficha do animal usa a mesma conta',
-    perto1(arro.fichaArroba, arro.esperadoFicha), `${arro.fichaArroba} vs ${arro.esperadoFicha}`);
+    perto1(arro.fichaArroba, arro.esperadoFicha),
+    `${arro.fichaArroba} @ vs ${arro.esperadoFicha} @ — do peso que a ficha declara, ${arro.fichaPeso}`);
   t.conferir('a mortalidade usa a mesma conta, no cartão',
     perto1(arro.mortCartao, arro.esperadoMorte), `${arro.mortCartao} vs ${arro.esperadoMorte}`);
   t.conferir('e na linha de cada animal morto',
     perto1(arro.mortLinha, arro.esperadoMorte), `${arro.mortLinha} vs ${arro.esperadoMorte}`);
+  // A FICHA E A LINHA DA LISTA SÃO O MESMO ANIMAL.
+  //
+  // Medido antes do conserto: a linha dizia "~260 kg hoje" e a ficha, aberta a
+  // partir dela, dizia "Peso atual 240 kg · ~8,0 @" — 8,3% a menos no número
+  // que vira dinheiro. Esta é a propriedade que a coerência interna de cada
+  // tela NÃO pega: as duas podiam estar certas consigo mesmas e erradas entre
+  // si. Por isso ela existe.
+  const soNum = s2 => Number(String(s2).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+  t.conferir('a linha da lista e a ficha mostram o MESMO peso',
+    Math.abs(soNum(arro.linhaPeso) - soNum(arro.fichaPeso)) < 0.6,
+    `lista ${arro.linhaPeso} · ficha ${arro.fichaPeso}`);
+  t.conferir('e a linha declara de quando é a balança',
+    /balança/.test(arro.linhaQuando) && /\d{2}\/\d{2}\/\d{2}/.test(arro.linhaQuando),
+    arro.linhaQuando);
+
   t.conferir('a prévia do curral usa a mesma conta, com o animal na balança',
-    perto1(arro.previaArroba, arro.esperadoFicha), `${arro.previaArroba} vs ${arro.esperadoFicha}`);
+    perto1(arro.previaArroba, arro.esperadoPrevia),
+    `${arro.previaArroba} @ vs ${arro.esperadoPrevia} @ — dos 260 kg digitados agora`);
 
   // Mudar o rendimento tem de mover TODAS juntas: se uma ficasse para trás,
   // seria exatamente a cópia que passou a mentir.

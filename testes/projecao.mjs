@@ -99,7 +99,11 @@ export default async function () {
     return { um: pesoDaLinha('BR001'), quatro: pesoDaLinha('BR004'),
       quantas: document.querySelectorAll('#animal-list .est-linha').length };
   })()`);
-  t.conferir('a linha mostra o peso projetado', /kg hoje/.test(naTela.um || ''), naTela.um);
+  // A linha da SIMULAÇÃO passou a dizer com que GMD ela foi feita. Sem isso
+  // eram dois pesos de hoje na mesma linha — o do ritmo medido do animal e o
+  // do GMD digitado — sem nada distinguindo um do outro.
+  t.conferir('a linha mostra o peso projetado e com que GMD',
+    /kg a GMD/.test(naTela.um || ''), naTela.um);
   t.conferir('o animal sem pesagem não ganha linha nenhuma', naTela.quatro === null);
   t.conferir('uma linha para cada animal projetável', naTela.quantas === 4, String(naTela.quantas));
 
@@ -111,7 +115,10 @@ export default async function () {
     const daLinha = [...document.querySelectorAll('#animal-list [data-animal]')]
       .map(e => {
         const est = e.querySelector('.est-linha');
-        return est ? parseFloat(est.textContent.replace(/[^\d,-]/g, '').replace(',', '.')) : null;
+        // O número ANTES do "kg": o texto traz também o GMD, e varrer todos
+        // os dígitos da linha colava os dois num número que não existe.
+        const m = est && est.textContent.match(/([\d.,]+)\s*kg/);
+        return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null;
       }).filter(Number.isFinite);
     const projetados = animals.filter(noRebanho)
       .map(a => projetar(a, 0.5, hoje)).filter(Boolean).map(p => p.peso);
@@ -139,7 +146,7 @@ export default async function () {
     const pesoDaLinha = ${pesoDaLinha.toString()};
     return pesoDaLinha('BR003');
   })()`);
-  t.conferir('projeta para baixo sem quebrar', /kg hoje/.test(neg || ''), neg);
+  t.conferir('projeta para baixo sem quebrar', /kg a GMD/.test(neg || ''), neg);
   // Um GMD negativo absurdo zeraria o animal, e peso zero ou negativo não é
   // peso. Quem foi pesado HOJE não se move com GMD nenhum — zero dia vezes
   // qualquer coisa é zero —, e esse continua aparecendo, que é o certo.

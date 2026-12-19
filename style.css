@@ -1218,6 +1218,14 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
 .folha-saldo { font-size: 0.8rem; font-weight: 600; }
 .folha-saldo.neg { color: var(--ruim); }
 .folha-saldo.pos { color: var(--bom); }
+/* A base dos quatro saldos, antes deles. Quatro números de dinheiro sem dizer
+   de que período são é quatro afirmações que ninguém confere — e a folha
+   chegou a declarar R$ -256.280,22 com a tela atrás dela em R$ 0,00. */
+.folha-base {
+  font-size: 0.7rem; color: var(--cinza); text-transform: uppercase;
+  letter-spacing: 0.05em; padding: 0 0.2rem 0.5rem;
+  border-bottom: 1px solid var(--borda); margin: 0;
+}
 
 /* ===== RESUMO DE HOJE =====
    A tela que o aplicativo abre. Ela não calcula nada: todo número sai da

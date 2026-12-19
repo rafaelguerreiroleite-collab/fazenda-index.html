@@ -126,6 +126,54 @@ export default async function () {
   t.conferir('o consolidado é a SOMA dos livros, ao centavo',
     total && Math.abs(livros.reduce((s2, x) => s2 + dinheiro(x.saldo), 0) - dinheiro(total.saldo)) < 0.005,
     `${livros.map(x => x.saldo).join(' + ')} = ${total ? total.saldo : '—'}`);
+  // A FOLHA TEM DE DIZER DE QUE PERÍODO SÃO OS QUATRO SALDOS — E SEGUI-LO.
+  //
+  // Medido no aplicativo rodando: com a aba Fazenda em "Este mês" mostrando
+  // R$ 0,00, esta folha declarava R$ -256.280,22 para a mesma "Fazenda
+  // inteira". R$ 256 mil entre o número que a folha promete e o que se vê um
+  // toque depois, e nenhuma palavra sobre o período em lugar nenhum dela.
+  //
+  // A propriedade: mudar o período da tela MUDA os números da folha, e a folha
+  // escreve qual período usou. Um dos dois sozinho não basta — seguir sem
+  // declarar deixa o número sem base, e declarar sem seguir é base errada, que
+  // é pior.
+  const porPeriodo = await pagina.evaluate(`(function () {
+    ${MONTAR}
+    const ler = () => {
+      abrirEscolhaFinanceiro();
+      const base = document.querySelector('#fin-escolhas .folha-base');
+      const total = [...document.querySelectorAll('#fin-escolhas [data-fin]')]
+        .find(b => b.dataset.fin === 'fazenda');
+      const r = { base: base ? base.textContent.trim() : null,
+        total: total ? total.querySelector('.folha-saldo').textContent.trim() : null };
+      closeAllM();
+      return r;
+    };
+    tab = 'fazenda'; detailAnimal = null; render();
+    document.getElementById('fz-period').value = 'all'; render();
+    const tudo = ler();
+    const saldoTela = () => {
+      const v = document.querySelector('#fz-balance .bc-value');
+      return v ? v.textContent.trim() : null;
+    };
+    const telaTudo = saldoTela();
+    document.getElementById('fz-period').value = 'this-month'; render();
+    const mes = ler();
+    const telaMes = saldoTela();
+    document.getElementById('fz-period').value = 'all'; render();
+    return { tudo, mes, telaTudo, telaMes };
+  })()`);
+  t.conferir('a folha escreve de que período são os saldos',
+    /todo período/.test(porPeriodo.tudo.base || '') && /este mês/.test(porPeriodo.mes.base || ''),
+    `tudo: "${porPeriodo.tudo.base}" · mês: "${porPeriodo.mes.base}"`);
+  t.conferir('e o consolidado da folha é o mesmo número da tela atrás dela',
+    porPeriodo.tudo.total === porPeriodo.telaTudo && porPeriodo.mes.total === porPeriodo.telaMes,
+    `tudo: folha ${porPeriodo.tudo.total} vs tela ${porPeriodo.telaTudo}`
+    + ` · mês: folha ${porPeriodo.mes.total} vs tela ${porPeriodo.telaMes}`);
+  t.conferir('trocar o período da tela move os números da folha',
+    porPeriodo.tudo.total !== porPeriodo.mes.total,
+    `todo período ${porPeriodo.tudo.total} · este mês ${porPeriodo.mes.total}`);
+
   // Zero não é lucro. Verde é lucro, vermelho é prejuízo, e um livro parado não
   // é nem um nem outro — a mesma regra do "—" em vez de zero nas outras telas.
   const zerado = folha.find(x => Math.abs(dinheiro(x.saldo)) < 0.005);

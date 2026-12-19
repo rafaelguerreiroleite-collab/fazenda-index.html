@@ -348,6 +348,26 @@ export default async function () {
     t.conferir('e com a taxa de mortalidade', !!achaR('Rebanho', 'Taxa de mortalidade'),
       corpoR.filter(l => l[0] === 'Rebanho').map(l => l[1]).join(' | '));
     t.conferir('traz as arrobas do rebanho', !!achaR('Rebanho', 'Arrobas no rebanho'), '');
+    // O ARQUIVO DO CONTADOR LEVA O PESO MEDIDO, E DIZ DE QUANDO ELE É.
+    //
+    // A tela do Rebanho responde "quanto tenho hoje" e projeta; o relatório é
+    // documento e não projeta. São números diferentes de propósito — e, sem a
+    // data escrita aqui, quem comparasse os dois acharia que um está errado.
+    // Medido antes do conserto, com dez animais pesados há 40 dias: tela
+    // 86,7 @, relatório 80,0 @, 8,3% de diferença e nenhuma palavra sobre a
+    // data na base declarada do relatório.
+    //
+    // Neste cenário só a1 está no rebanho com pesagem: 370 kg em 10/04/2026.
+    // Projetado para hoje daria bem mais, e é isso que não pode acontecer.
+    const detR = (secao, item) => (achaR(secao, item) || [])[6] || '';
+    t.conferir('o peso do relatório é o MEDIDO na balança, sem projeção',
+      vlrR('Rebanho', 'Peso total no rebanho') === '370 kg',
+      vlrR('Rebanho', 'Peso total no rebanho'));
+    ['Peso total no rebanho', 'Arrobas no rebanho', 'Peso médio'].forEach(item => {
+      const d = detR('Rebanho', item);
+      t.conferir(`"${item}" declara que é medido e de quando`,
+        /sem projeção/.test(d) && /\d{2}\/\d{2}\/\d{4}/.test(d), d || '(sem detalhe)');
+    });
 
     t.conferir('traz o estoque com saldo e custo médio', secoes.has('Estoque'), '');
     t.conferir('o saldo do item bate com entradas menos saídas',

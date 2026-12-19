@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 126;
+const VERSAO = 127;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -895,6 +895,58 @@ function projetar(a, gmdSim, hoje) {
   return { peso, dias, base: ultima.weight, ganho: peso - ultima.weight };
 }
 
+// A ÚLTIMA VEZ QUE ESTE ANIMAL SUBIU NA BALANÇA, NUM LUGAR SÓ.
+//
+// Estava escrito à mão em dois lugares — na tela de Mortes e no relatório do
+// contador — com o mesmo corpo copiado. Duas cópias da mesma conta é como uma
+// delas passa a mentir sem ninguém descobrir qual.
+const ultimaBalanca = a => { const ws = wOf(a.id); return ws.length ? ws[ws.length - 1] : null; };
+const pesoNaBalanca = a => { const u = ultimaBalanca(a); return u && Number.isFinite(u.weight) ? u.weight : null; };
+
+// QUANTO ESTE ANIMAL PESA HOJE — E DE ONDE SAIU O NÚMERO.
+//
+// A conta estava escrita dentro de valorDoRebanho e em lugar nenhum mais. Por
+// isso o cartão do dinheiro projetava e TODO O RESTO mostrava a balança: a
+// ficha do animal, os cartões do Rebanho e o relatório.
+//
+// Medido no aplicativo rodando, um animal pesado há 40 dias a 240 kg ganhando
+// 0,500 kg/dia: a linha da lista dizia "~260 kg hoje" e a ficha logo abaixo
+// dizia "Peso atual 240 kg · ~8,0 @". Dois pesos do mesmo animal, na mesma
+// tela, no mesmo instante — e o que vira dinheiro era o velho. Em dez animais
+// o relatório declarava 80,0 @ contra 86,7 @ de hoje: 8,3% a menos.
+//
+// Devolve SEMPRE a base junto: o peso da balança, a data dela, os dias e de
+// onde veio o GMD. Número de peso sem isso é número que ninguém confere.
+function pesoHojeDoAnimal(a, gmdRebanho, hoje, forcado) {
+  const ultima = ultimaBalanca(a);
+  if (!ultima || !Number.isFinite(ultima.weight) || ultima.weight <= 0) return null;
+  // Animal vendido ou morto NÃO projeta: ele parou de ganhar no dia em que
+  // saiu do rebanho. Projetar um boi morto é inventar arroba que não existe —
+  // e a ficha dele continua aberta no aplicativo, para consulta.
+  const q = !noRebanho(a) ? { gmd: null, origem: null }
+    : Number.isFinite(forcado) ? { gmd: forcado, origem: 'informado' }
+    : gmdDoAnimal(a, gmdRebanho);
+  const p = q.gmd != null ? projetar(a, q.gmd, hoje) : null;
+  return {
+    // Sem GMD nenhum, hoje é a própria balança — e projetou:false diz isso,
+    // para a tela não declarar uma estimativa que não houve.
+    peso: p ? p.peso : ultima.weight,
+    base: ultima.weight, data: ultima.date,
+    dias: p ? p.dias : Math.max(0, daysBetween(ultima.date, hoje || todayISO())),
+    gmd: q.gmd, origem: q.origem, projetou: !!p
+  };
+}
+// O rótulo que acompanha um peso projetado. Mora aqui para a ficha, os cartões
+// e o relatório dizerem a MESMA base com as mesmas palavras.
+function baseDoPesoHoje(e) {
+  if (!e) return '';
+  const quando = `balança de ${fmtBR(e.data)}`;
+  if (!e.projetou) return `${quando} · sem GMD para projetar`;
+  const fonte = e.origem === 'informado' ? 'informado'
+    : e.origem === 'proprio' ? 'do próprio animal' : 'médio do rebanho';
+  return `${quando} · ${e.dias} dia${e.dias === 1 ? '' : 's'} a GMD ${fmtN(e.gmd, 3)} ${fonte}`;
+}
+
 // O RÓTULO DE DIAS TEM DE DESCREVER A PROJEÇÃO QUE ELE RESUME.
 //
 // O cartão dizia "Ganho em 39 dias", e 39 eram os dias desde a pesagem mais
@@ -1272,21 +1324,19 @@ function valorDoRebanho(gmdSim) {
   let comProprio = 0, peloRebanho = 0, parados = 0;
   let vaoMin = null, vaoMax = null;
   ativos.forEach(a => {
-    const ws = wOf(a.id);
-    const ultima = ws.length ? ws[ws.length - 1] : null;
-    if (!ultima || !Number.isFinite(ultima.weight) || ultima.weight <= 0) return;
+    // A projeção de cada animal mora em pesoHojeDoAnimal, e não mais aqui
+    // dentro: enquanto morava aqui, só este cartão projetava, e a ficha do
+    // animal e o relatório mostravam a balança velha sem dizer.
+    const e = pesoHojeDoAnimal(a, medido, hoje, informado);
+    if (!e) return;
     n++;
-    kg += ultima.weight;
-    const q = informado != null
-      ? { gmd: informado, origem: 'informado' }
-      : gmdDoAnimal(a, medido);
-    if (q.origem === 'proprio') comProprio++;
-    else if (q.gmd != null) peloRebanho++;
+    kg += e.base;
+    if (e.origem === 'proprio') comProprio++;
+    else if (e.gmd != null) peloRebanho++;
     else parados++;
-    const p = q.gmd != null ? projetar(a, q.gmd, hoje) : null;
     // Sem GMD nenhum — rebanho com uma pesagem só e sem comparativo — hoje é a
     // própria balança, e a tela diz por quê em vez de inventar um ritmo.
-    kgHoje += p ? p.peso : ultima.weight;
+    kgHoje += e.peso;
     // O VÃO SAI DAQUI, do mesmo laço que projeta.
     //
     // Antes vinha de vaosDaProjecao() com o GMD do rebanho. Com cada animal
@@ -1295,9 +1345,9 @@ function valorDoRebanho(gmdSim) {
     // devolvia vão vazio — enquanto TRÊS animais tinham sido projetados aqui.
     // Medido: 1.348 kg calculados e 1.231 kg na tela, que ainda dizia "a
     // última pesagem de cada um".
-    if (p) {
-      if (vaoMin == null || p.dias < vaoMin) vaoMin = p.dias;
-      if (vaoMax == null || p.dias > vaoMax) vaoMax = p.dias;
+    if (e.projetou) {
+      if (vaoMin == null || e.dias < vaoMin) vaoMin = e.dias;
+      if (vaoMax == null || e.dias > vaoMax) vaoMax = e.dias;
     }
   });
   if (!n) return null;
@@ -2045,14 +2095,23 @@ function renderRebanho() {
   const avg = gmdMedioDoRebanho(null);
   const lastDates = weighings.filter(w => activeIds.has(w.animalId)).map(w => w.date).sort();
   const weightById = new Map(activeAnimals.map(a => { const ws = wOf(a.id); return [a.id, ws.length ? ws[ws.length - 1].weight : null]; }));
-  const lastWeights = [...weightById.values()].filter(Number.isFinite);
-  const totalWeight = lastWeights.reduce((s, w) => s + w, 0);
-  const avgWeight = lastWeights.length ? totalWeight / lastWeights.length : null;
+  // OS CARTÕES MOSTRAM O PESO DE HOJE, NÃO O DA ÚLTIMA BALANÇA.
+  //
+  // Medido com dez animais pesados há 40 dias a 240 kg, ganhando 0,500 kg/dia:
+  // estes cartões diziam "Peso médio 240 kg · Média em @ 8,0 @ · Total do
+  // rebanho 80 @", enquanto o cartão do dinheiro, na MESMA tela, já contava
+  // 2.600 kg e 86,7 @. 6,7 @ de diferença — 8,3% — e nenhum dos três cartões
+  // dizia de quando era o número.
+  //
+  // Projeta pelo ritmo de CADA animal, como o cartão do dinheiro: a conta mora
+  // em pesoHojeDoAnimal e é chamada aqui por valorDoRebanho, uma vez só.
+  const V = valorDoRebanho(NaN);
+  const avgWeight = V ? V.kgHoje / V.n : null;
   // Uma função só decide o que é uma arroba. Esta é um apelido local com o
   // rendimento do Rebanho já aplicado — a conta em si mora em arrobasDe.
   const arrobaOf = kg => arrobasDe(kg, settings.yield);
   const avgArroba = avgWeight != null ? arrobaOf(avgWeight) : null;
-  const totalArroba = lastWeights.length ? arrobaOf(totalWeight) : null;
+  const totalArroba = V ? arrobaOf(V.kgHoje) : null;
   // ---- a comparação com a pesagem passada ----
   const cmp = comparativoRebanho();
   const gmdAntes = cmp ? gmdMedioDoRebanho(cmp.de) : null;
@@ -2093,6 +2152,25 @@ function renderRebanho() {
   //    saía do bloco do GMD do rebanho.
   const semPeso = [...weightById.values()].filter(v => !Number.isFinite(v)).length;
   const ressalvas = [];
+  // 3. DE QUANDO É O PESO. Os três cartões de peso e arroba são a estimativa de
+  //    HOJE, e sem esta linha o dono não tem como conferir nenhum dos três: não
+  //    sabe quantos dias foram projetados, com que GMD, nem quanto marcou a
+  //    balança. Vem PRIMEIRO porque é a base dos números, não uma ressalva
+  //    sobre eles.
+  if (V && V.temProjecao) {
+    const comoDetalhe = [
+      V.comProprio ? `${V.comProprio} pelo ritmo do próprio animal` : '',
+      V.peloRebanho ? `${V.peloRebanho} pelo GMD do rebanho` : '',
+      V.parados ? `${V.parados} parado${V.parados > 1 ? 's' : ''} na balança, sem GMD` : ''
+    ].filter(Boolean).join(', ');
+    ressalvas.push(`Peso médio, média em @ e total do rebanho são a estimativa de hoje: `
+      + `${V.n} ${V.n > 1 ? 'animais projetados' : 'animal projetado'} a partir da balança de cada um `
+      + `(${textoVao(V.vao)}${comoDetalhe ? ' — ' + comoDetalhe : ''}). `
+      + `Na balança: ${fmtN(V.kg, 0)} kg, ${fmtN(V.arrobas, 1)} @.`);
+  } else if (V) {
+    ressalvas.push(`Peso médio, média em @ e total do rebanho são o que marcou a balança: `
+      + `sem GMD para projetar, o aplicativo não estima ganho desde a pesagem.`);
+  }
   // De onde saiu a comparação. Sem esta linha, "▲ +31 kg" é um número que
   // ninguém pode conferir — e número que não se confere não se usa para
   // decidir. Aqui está a data, quantos animais entraram e quanto o lote ganhou.
@@ -2115,11 +2193,12 @@ function renderRebanho() {
   $('bov-gmd-nota').textContent = ressalvas.join(' ');
   $('bov-gmd-nota').hidden = !ressalvas.length;
 
-  // Estimativa do rebanho inteiro: onde ele estaria HOJE com um GMD informado
-  // à mão. Os cartões acima mostram a última balança; entre uma pesagem e a
-  // próxima o gado continuou ganhando, e é esse número que se leva para uma
-  // negociação. Projeta animal por animal a partir da última pesagem de cada
-  // um — não do peso médio —, porque cada um foi pesado num dia diferente.
+  // SIMULAÇÃO com um GMD digitado à mão: "e se todos fizessem 0,400?".
+  //
+  // É pergunta DIFERENTE da dos cartões acima. Lá cada animal anda pelo ritmo
+  // medido dele; aqui o dono impõe um ritmo único a todos para ver o cenário.
+  // Projeta animal por animal a partir da última pesagem de cada um — não do
+  // peso médio —, porque cada um foi pesado num dia diferente.
   const hoje = todayISO();
   const gmdSim = parseNum($('bov-gmd-sim').value);
   const pesosEst = activeAnimals.map(a => projetar(a, gmdSim, hoje))
@@ -2391,23 +2470,43 @@ function renderRebanho() {
     if (!sa || !sb) return !sa && !sb ? 0 : (!sa ? 1 : -1);
     return bovSort === 'ident-desc' ? byIdent(b, a) : byIdent(a, b);
   });
+  // A LINHA DA LISTA E A FICHA TÊM DE FALAR DO MESMO ANIMAL.
+  //
+  // A linha mostrava o peso da balança e a ficha, aberta a partir dela, passou
+  // a mostrar o de hoje — o mesmo animal com dois pesos a um toque de
+  // distância. Agora as duas chamam pesoHojeDoAnimal, e a linha diz o peso da
+  // balança embaixo, com a data, para a base ficar declarada nas duas.
+  //
+  // O GMD do rebanho sai daqui, UMA vez: dentro do map ele seria recalculado
+  // uma vez por animal — 168 varreduras do rebanho inteiro a cada render.
+  const gmdRebanhoLista = gmdMedidoDoRebanho();
   $('animal-list').innerHTML = sorted.map(a => {
     const ws = wOf(a.id); const last = ws[ws.length - 1]; const gi = gmdInfo(ws);
+    const est = pesoHojeDoAnimal(a, gmdRebanhoLista, hoje);
     return `<div class="list-item" data-animal="${a.id}">
       <div class="item-main">
         <div class="item-title">${brincoDe(a) ? esc(a.ident) : '<span class="sem-identificacao">sem brinco</span>'}</div>
         <div class="item-subtitle">${esc(catERaca(a))} · ${ws.length} pesag.${a.manejoData ? ' · manejo ' + fmtBR(a.manejoData) : ''}</div>
         ${(() => { const c = carenciaDoAnimal(a); return c && c.bloqueado
           ? `<div class="car-tarja mono">⚠ carência até ${fmtBR(c.liberadoEm)} · faltam ${c.faltam} dia${c.faltam > 1 ? 's' : ''}</div>` : ''; })()}
-        <div class="item-quando mono">${last ? 'última ' + fmtBR(last.date) : 'nunca pesado'}</div>
+        <div class="item-quando mono">${last
+          ? 'última ' + fmtBR(last.date) + (est && est.projetou ? ' · ' + fmtN(est.base, 0) + ' kg na balança' : '')
+          : 'nunca pesado'}</div>
       </div>
       <div class="item-side">
-        <div class="value">${last ? fmtN(last.weight, 0) + ' kg' : '—'}</div>
+        <div class="value">${est ? (est.projetou ? '~' : '') + fmtN(est.peso, 0) + ' kg' : '—'}</div>
         <div class="aux ${gi.misto ? 'gmd-misto' : gmdCls(gi.gmd)}"${gi.misto
           ? ' title="A primeira e a última pesagem deste animal foram em condições diferentes (jejum e cheio). O ganho real não é este."'
           : ''}>${Number.isFinite(gi.gmd) ? 'GMD ' + fmtN(gi.gmd, 2) + (gi.misto ? ' ⚠' : '') : ''}</div>
-        ${(() => { const e = projetar(a, gmdSim, hoje); return e
-          ? `<div class="aux est-linha">~${fmtN(e.peso, 0)} kg hoje</div>` : ''; })()}
+        ${(() => {
+          // SIMULAÇÃO, não a estimativa: o peso acima já é o de hoje pelo
+          // ritmo medido deste animal. Esta linha só aparece com um GMD
+          // digitado, e diz QUAL é — sem isso seriam dois pesos de hoje na
+          // mesma linha, um explicando o outro ao contrário.
+          if (!Number.isFinite(gmdSim)) return '';
+          const e = projetar(a, gmdSim, hoje);
+          return e ? `<div class="aux est-linha">~${fmtN(e.peso, 0)} kg a GMD ${fmtN(gmdSim, 3)}</div>` : '';
+        })()}
       </div>
     </div>`;
   }).join('');
@@ -2440,8 +2539,7 @@ function renderMortes() {
   // então não entra: incluí-lo diluiria a taxa e esconderia o problema.
   const base = vivos + mortos.length;
   const taxa = base ? (mortos.length / base) * 100 : null;
-  const pesoDe = a => { const ws = wOf(a.id); return ws.length ? ws[ws.length - 1].weight : null; };
-  const pesos = mortos.map(pesoDe).filter(Number.isFinite);
+  const pesos = mortos.map(pesoNaBalanca).filter(Number.isFinite);
   const kgPerdidos = pesos.reduce((s, w) => s + w, 0);
   const arrobasPerdidas = arrobasDe(kgPerdidos, settings.yield);
   $('mortes-stats').innerHTML = `
@@ -2454,7 +2552,7 @@ function renderMortes() {
   const termoMort = buscaDe('mort-busca');
   const naBuscaMort = mortos.filter(a2 => casaAnimal(a2, termoMort));
   $('mortes-list').innerHTML = naBuscaMort.map(a => {
-    const peso = pesoDe(a);
+    const peso = pesoNaBalanca(a);
     return `<div class="list-item" data-animal-edit="${a.id}">
       <div class="item-main">
         <div class="item-title">${esc(a.ident)}</div>
@@ -2911,9 +3009,18 @@ Object.entries(CUSTO_CAMPOS).forEach(([id, key]) => {
 function renderAnimalDetail() {
   const a = animals.find(x => x.id === detailAnimal);
   if (!a) { detailAnimal = null; render(); return; }
-  const ws = wOf(a.id); const last = ws[ws.length - 1];
+  const ws = wOf(a.id);
   const gT = gmdTotal(ws), gR = gmdRecent(ws);
-  const arro = last ? arrobasDe(last.weight, settings.yield) : null;
+  // A ARROBA DA FICHA É A DE HOJE, NÃO A DA BALANÇA DE 40 DIAS ATRÁS.
+  //
+  // Medido: animal pesado há 40 dias a 240 kg a 0,500 kg/dia. A linha da lista
+  // dizia "~260 kg hoje" e esta ficha, aberta a partir dela, dizia "Peso atual
+  // 240 kg · ~8,0 @". O mesmo animal com dois pesos na mesma tela, e o número
+  // que vira dinheiro — a arroba — era o velho: 8,0 @ contra 8,67 @, 8,3% a
+  // menos. "Peso atual" era base declarada ERRADA, que é pior do que não
+  // declarar: quem confere na calculadora erra junto e confia.
+  const est = pesoHojeDoAnimal(a, gmdMedidoDoRebanho());
+  const arro = est ? arrobasDe(est.peso, settings.yield) : null;
   $('animal-header').innerHTML = `
     <div class="animal-header">
       <div class="hrow">
@@ -2936,10 +3043,14 @@ function renderAnimalDetail() {
         Number.isFinite(a.soldPrice) ? ' · ' + fmtRS(a.soldPrice) : ''}${
         arrobaDoAnimal(a) != null ? ' · <b>' + fmtRS(arrobaDoAnimal(a)) + ' por @</b>' : ''}</div>` : ''}
       <div class="metrics">
-        <div class="metric"><div class="lbl">Peso atual</div><div class="val">${last ? fmtN(last.weight, 0) + ' kg' : '—'}</div></div>
+        <div class="metric"><div class="lbl">${est && est.projetou ? 'Peso hoje (est.)' : 'Peso atual'}</div><div class="val">${est ? fmtN(est.peso, 0) + ' kg' : '—'}</div></div>
         <div class="metric"><div class="lbl">GMD total</div><div class="val ${gmdCls(gT)}">${Number.isFinite(gT) ? fmtN(gT, 3) : '—'}</div></div>
         <div class="metric"><div class="lbl">GMD recente</div><div class="val ${gmdCls(gR)}">${Number.isFinite(gR) ? fmtN(gR, 3) : '—'}</div></div>
       </div>
+      ${est && est.projetou
+        ? `<div class="meta">Peso e @ estimados para hoje · ${esc(baseDoPesoHoje(est))}. Na balança: ${fmtN(est.base, 0)} kg.</div>`
+        : est ? `<div class="meta">Peso medido na balança de ${fmtBR(est.data)}${
+            est.dias > 0 ? ' · há ' + est.dias + ' dia' + (est.dias === 1 ? '' : 's') : ''}.</div>` : ''}
       ${ws.length < 2 ? '<div class="meta">O ganho por dia aparece a partir da segunda pesagem: '
         + 'com uma medida só não há período para dividir.</div>' : ''}
     </div>`;
@@ -6542,12 +6653,15 @@ function exportRelatorio(qual) {
     }
 
     // Rebanho: os mesmos números da tela do Rebanho e da Mortalidade, para o
-    // relatório e o aplicativo nunca contarem histórias diferentes.
+    // relatório e o aplicativo nunca contarem histórias diferentes — com UMA
+    // diferença, de propósito e declarada em cada linha: peso e arroba aqui
+    // são os MEDIDOS, porque o arquivo do contador é documento, enquanto a
+    // tela do Rebanho responde "quanto tenho hoje" e projeta. Cada lado diz
+    // qual dos dois é, para ninguém achar que um deles está errado.
     const noRebanhoAgora = animals.filter(noRebanho);
     const vendidos = animals.filter(a => a.sold && !a.dead);
     const mortos = animals.filter(a => a.dead);
-    const pesoDe = a => { const ws = wOf(a.id); return ws.length ? ws[ws.length - 1].weight : null; };
-    const pesos = noRebanhoAgora.map(pesoDe).filter(Number.isFinite);
+    const pesos = noRebanhoAgora.map(pesoNaBalanca).filter(Number.isFinite);
     const kgTotal = pesos.reduce((s2, w) => s2 + w, 0);
     const gmds = noRebanhoAgora.map(a => gmdTotal(wOf(a.id))).filter(Number.isFinite);
     const base = noRebanhoAgora.length + mortos.length;
@@ -6568,11 +6682,26 @@ function exportRelatorio(qual) {
     info('Rebanho', 'Mortos', String(mortos.length), '');
     info('Rebanho', 'Taxa de mortalidade', base ? fmtN(mortos.length / base * 100, 1) + '%' : '—',
       base ? `${mortos.length} de ${base} (rebanho + mortos)` : 'sem base de cálculo');
+    // O RELATÓRIO LEVA O PESO MEDIDO, E DIZ DE QUANDO ELE É.
+    //
+    // O arquivo do contador é documento: vai o que a balança marcou, não uma
+    // estimativa. Mas a base declarada dizia só o rendimento, e a tela do
+    // Rebanho passou a mostrar o peso de HOJE — sem a data aqui, os dois
+    // números divergiriam sem ninguém saber por quê. Medido em dez animais
+    // pesados há 40 dias: tela 86,7 @, relatório 80,0 @, 8,3% de diferença, e
+    // o relatório sem uma palavra sobre a data.
+    const datasUlt = noRebanhoAgora.map(a => { const u = ultimaBalanca(a); return u ? u.date : null; })
+      .filter(Boolean).sort();
+    const quandoPesou = !datasUlt.length ? ''
+      : datasUlt[0] === datasUlt[datasUlt.length - 1]
+        ? `pesagem de ${fmtBRfull(datasUlt[0])}`
+        : `pesagens de ${fmtBRfull(datasUlt[0])} a ${fmtBRfull(datasUlt[datasUlt.length - 1])}`;
+    const naBalanca = `peso medido, sem projeção${quandoPesou ? ' · ' + quandoPesou : ''}`;
     info('Rebanho', 'Peso total no rebanho', pesos.length ? fmtN(kgTotal, 0) + ' kg' : '—',
-      `${pesos.length} animal(is) com pesagem`);
+      `${pesos.length} animal(is) com pesagem · ${naBalanca}`);
     info('Rebanho', 'Arrobas no rebanho', pesos.length ? fmtN(arrobasDe(kgTotal, settings.yield), 1) + ' @' : '—',
-      `rendimento de carcaça ${fmtN(settings.yield, 0)}%`);
-    info('Rebanho', 'Peso médio', pesos.length ? fmtN(kgTotal / pesos.length, 0) + ' kg' : '—', '');
+      `rendimento de carcaça ${fmtN(settings.yield, 0)}% · ${naBalanca}`);
+    info('Rebanho', 'Peso médio', pesos.length ? fmtN(kgTotal / pesos.length, 0) + ' kg' : '—', naBalanca);
     info('Rebanho', 'GMD médio', gmds.length ? fmtN(gmds.reduce((s2, g) => s2 + g, 0) / gmds.length, 3) + ' kg/dia' : '—',
       `${gmds.length} animal(is) com duas pesagens ou mais`);
 
@@ -7998,8 +8127,34 @@ function pintarBarra() {
 // Zero não é verde. Verde é lucro, vermelho é prejuízo, e um livro parado em
 // R$ 0,00 não é nem um nem outro — pintá-lo de verde seria afirmar o que não
 // aconteceu, que é a mesma regra do "—" em vez de zero nas outras telas.
+// O NÚMERO DA FOLHA TEM DE SER O NÚMERO QUE APARECE AO CHEGAR.
+//
+// A folha somava o livro INTEIRO e ignorava o período do seletor da tela para
+// onde ela leva — e não dizia de que período era. Medido no aplicativo
+// rodando: com a aba Fazenda em "Este mês" mostrando R$ 0,00, esta folha
+// declarava R$ -256.280,22 para a mesma "Fazenda inteira". R$ 256 mil entre o
+// que a folha promete e o que se vê um toque depois, sem uma palavra de base.
+//
+// A folha passa a usar um período — o da aba Fazenda, que é a tela do
+// consolidado — e a escrevê-lo no alto, uma vez.
+//
+// A primeira tentativa dava a CADA linha o período do seletor da sua própria
+// tela de destino. A bateria derrubou na hora, e com razão: com três seletores
+// independentes, "Bovinos + Aviários + Geral" deixava de somar "Fazenda
+// inteira" (medido: R$ 0,00 + R$ 0,00 + R$ 500,00 + R$ 12.000,00 declarando
+// R$ -26.217,00 no total). Comparar livro com livro em períodos diferentes não
+// compara nada — e a soma das partes TEM de dar o todo, na mesma folha.
 function abrirEscolhaFinanceiro() {
   const regime = regimeAtual();
+  const elP = document.getElementById('fz-period');
+  const periodo = elP ? elP.value : 'all';
+  // O rótulo sai do próprio seletor: escrito à mão aqui, ele viraria a segunda
+  // cópia de um texto e passaria a divergir da tela na primeira edição.
+  const rotuloDe = (id, fallback) => {
+    const el = document.getElementById(id);
+    const o = el && el.selectedOptions ? el.selectedOptions[0] : null;
+    return o ? o.textContent.trim().toLowerCase() : fallback;
+  };
   const linha = (id, nome, nota, saldo) =>
     `<button type="button" class="folha-item" data-fin="${esc(id)}">
        <span class="folha-nome">${esc(nome)}</span>
@@ -8007,7 +8162,8 @@ function abrirEscolhaFinanceiro() {
        <span class="folha-saldo ${saldo < -0.005 ? 'neg' : saldo > 0.005 ? 'pos' : ''}">${fmtRS(saldo)}</span>
      </button>`;
   const saldoDe = lista => lista.reduce((s, t) => {
-    if (!Number.isFinite(t.amount) || dataDoRegime(t, regime) == null) return s;
+    const d = dataDoRegime(t, regime);
+    if (!Number.isFinite(t.amount) || d == null || !inPeriod(d, periodo)) return s;
     return s + (t.type === 'entrada' ? t.amount : -t.amount);
   }, 0);
   const partes = LIVROS.map(b => linha('livro:' + b, NOME_LIVRO[b] || b,
@@ -8018,7 +8174,12 @@ function abrirEscolhaFinanceiro() {
     saldoDe(arrLivro(b))));
   partes.push(linha('fazenda', 'Fazenda inteira', 'tudo somado, todos os livros',
     saldoDe(LIVROS.flatMap(b => arrLivro(b)))));
-  $('fin-escolhas').innerHTML = partes.join('');
+  // A base, antes dos números: sem ela, quatro saldos sem período são quatro
+  // afirmações que ninguém confere.
+  $('fin-escolhas').innerHTML =
+    `<p class="folha-base mono">${esc(rotuloDe('fz-period', 'todo período'))}`
+    + ` · ${esc(rotuloDe('fz-regime', 'por competência'))}</p>`
+    + partes.join('');
   closeAllM();
   openM('modal-financeiro');
 }

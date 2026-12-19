@@ -87,9 +87,32 @@ export default async function () {
   });
   const st = await pagina.evaluate(() => [...document.querySelectorAll('#bov-stats .stat-value')].map(x => x.textContent));
   t.conferir('conta só os ativos', st[0] === '2', st[0]);
-  t.conferir('peso médio ignora vendidos', st[3] === '400 kg', st[3]);
-  t.conferir('média em arrobas', st[4] === '13,9 @', st[4]);
-  t.conferir('total do rebanho em arrobas', st[5] === '28 @', st[5]);
+  // PROPRIEDADE, E NÃO NÚMERO DECORADO.
+  //
+  // Aqui estavam "400 kg", "13,9 @" e "28 @" escritos à mão — os valores da
+  // última balança. No dia em que os cartões passaram a mostrar o peso de HOJE
+  // os três quebraram sem que nada estivesse errado, e um número decorado não
+  // teria avisado se o vendido tivesse voltado para a conta.
+  //
+  // O que importa é a propriedade: o animal vendido não pode mudar NADA. Com
+  // ele e sem ele na lista, os três cartões têm de sair idênticos.
+  const semVendido = await pagina.evaluate(() => {
+    animals = animals.filter(a => !a.sold);
+    weighings = weighings.filter(w => w.animalId !== 'a3');
+    render();
+    return [...document.querySelectorAll('#bov-stats .stat-value')].map(x => x.textContent);
+  });
+  t.conferir('peso médio ignora vendidos', st[3] === semVendido[3], `${st[3]} vs ${semVendido[3]}`);
+  t.conferir('média em @ ignora vendidos', st[4] === semVendido[4], `${st[4]} vs ${semVendido[4]}`);
+  t.conferir('total em @ ignora vendidos', st[5] === semVendido[5], `${st[5]} vs ${semVendido[5]}`);
+  // E a base declarada reproduz o número mostrado, na calculadora, com os
+  // valores ARREDONDADOS que estão na tela — que é como o dono confere.
+  const num = s => parseFloat(String(s).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+  const pm = num(st[3]), ma = num(st[4]), ta = num(st[5]);
+  t.conferir('média em @ é o peso médio × rendimento ÷ 15',
+    Math.abs(ma - pm * 0.52 / 15) < 0.08, `${ma} @ vs ${(pm * 0.52 / 15).toFixed(2)} @ (peso médio ${pm} kg, rend. 52%)`);
+  t.conferir('total em @ é a média em @ × nº de animais',
+    Math.abs(ta - ma * 2) < 1, `${ta} @ vs ${(ma * 2).toFixed(1)} @`);
 
   // ---------- mortalidade ----------
   // O que importa aqui: o animal morto tem de sair de TODOS os totais, não só
@@ -494,8 +517,10 @@ export default async function () {
     return {
       total: animals.length, vivos: vivos.length,
       nVend: animals.filter(a => a.sold).length, nMortos: animals.filter(a => a.dead).length,
-      cardAnimais: num(cards[0]), cardGmd: num(cards[1]), cardPeso: num(cards[3]), cardArroba: num(cards[5]),
-      pesoEsperado: somaKg / ultimos.length, arrobaEsperada: somaKg * 0.52 / 15,
+      cardAnimais: num(cards[0]), cardGmd: num(cards[1]), cardPeso: num(cards[3]),
+      cardMediaArroba: num(cards[4]), cardArroba: num(cards[5]),
+      notaRebanho: document.getElementById('bov-gmd-nota').textContent,
+      pesoEsperado: somaKg / ultimos.length, somaKg, arrobaEsperada: somaKg * 0.52 / 15,
       gmdEsperado: (() => { const g = vivos.map(a => gmdTotal(wOf(a.id))).filter(Number.isFinite); return g.reduce((s, x) => s + x, 0) / g.length; })(),
       naLista: naLista.length, temVendidoNaLista: naLista.some(b => b.startsWith('40')), temMortoNaLista: naLista.some(b => b.startsWith('50')),
       nVendTela, nMortosTela, taxa: num(cm[1]), noRebanhoNaMortalidade: num(cm[2]),
@@ -512,10 +537,79 @@ export default async function () {
   t.conferir('lista do rebanho tem o mesmo tamanho do cartão', coer.naLista === coer.vivos, `${coer.naLista} vs ${coer.vivos}`);
   t.conferir('nenhum vendido na lista do rebanho', !coer.temVendidoNaLista);
   t.conferir('nenhum morto na lista do rebanho', !coer.temMortoNaLista);
-  t.conferir('peso médio confere com a conta à mão', Math.abs(coer.cardPeso - coer.pesoEsperado) < 0.6,
-    `${coer.cardPeso} vs ${coer.pesoEsperado.toFixed(1)}`);
-  t.conferir('total em arrobas confere', Math.abs(coer.cardArroba - coer.arrobaEsperada) < 0.6,
-    `${coer.cardArroba} vs ${coer.arrobaEsperada.toFixed(1)}`);
+  // OS CARTÕES MOSTRAM O PESO DE HOJE; A NOTA DECLARA O DA BALANÇA.
+  //
+  // Estas duas conferências reimplementavam a fórmula — somavam as últimas
+  // pesagens e exigiam esse número no cartão. Reimplementação só pega erro de
+  // digitação: concordaram com o cartão enquanto ele mostrava a balança e
+  // quebraram quando ele passou a mostrar hoje, sem que nada estivesse errado.
+  //
+  // No lugar, três propriedades que não dependem de implementação:
+  // 1. a nota declara a soma MEDIDA, e ela tem de ser a soma das pesagens;
+  // 2. o total em @ sai do peso médio e do nº de animais que a própria tela
+  //    mostra, na calculadora, com os valores arredondados que estão lá;
+  // 3. com o rebanho ganhando peso, hoje não pode ser menor do que a balança.
+  const kgNaNota = (() => {
+    const m = /Na balança:\s*([\d.]+)\s*kg/.exec(coer.notaRebanho.replace(/\u00a0/g, ' '));
+    return m ? parseFloat(m[1].replace(/\./g, '')) : null;
+  })();
+  t.conferir('a nota declara a soma MEDIDA na balança',
+    kgNaNota != null && Math.abs(kgNaNota - coer.somaKg) < 1.5,
+    `nota ${kgNaNota} kg vs pesagens ${coer.somaKg} kg · nota: ${coer.notaRebanho.slice(0, 150)}`);
+  // O Nº DE CABEÇAS DA CONTA É O QUE A NOTA DECLARA, NÃO O CARTÃO "ANIMAIS".
+  //
+  // Os dois são diferentes de propósito e a primeira versão desta conferência
+  // confundiu os dois: medido, 367 kg × 10 × 52% ÷ 15 = 127,2 @ contra 115 @
+  // no cartão. Não era defeito — era o animal SEM PESAGEM, que não entra no
+  // peso médio nem no total, e a própria tela já avisa isso na nota. Usar o
+  // cartão "Animais" aqui seria exigir que o rebanho inteiro tivesse balança.
+  const nProjetados = (() => {
+    const m = /(\d+)\s+(?:animais projetados|animal projetado)/.exec(coer.notaRebanho);
+    return m ? Number(m[1]) : coer.cardAnimais;
+  })();
+  t.conferir('total em @ = peso médio × cabeças pesadas × rendimento ÷ 15',
+    Math.abs(coer.cardArroba - coer.cardPeso * nProjetados * 0.52 / 15) < 1,
+    `${coer.cardArroba} @ vs ${(coer.cardPeso * nProjetados * 0.52 / 15).toFixed(1)} @`
+    + ` (${coer.cardPeso} kg × ${nProjetados} × 52% ÷ 15)`);
+  t.conferir('e as cabeças pesadas são as do cartão menos as sem pesagem',
+    nProjetados <= coer.cardAnimais
+      && (nProjetados === coer.cardAnimais || /sem pesagem/.test(coer.notaRebanho)),
+    `${nProjetados} de ${coer.cardAnimais} · nota: ${coer.notaRebanho.slice(0, 200)}`);
+  t.conferir('média em @ = peso médio × rendimento ÷ 15',
+    Math.abs(coer.cardMediaArroba - coer.cardPeso * 0.52 / 15) < 0.08,
+    `${coer.cardMediaArroba} @ vs ${(coer.cardPeso * 0.52 / 15).toFixed(2)} @`);
+  t.conferir('rebanho ganhando: o peso de hoje não é menor que o da balança',
+    coer.cardGmd <= 0 || coer.cardPeso >= coer.pesoEsperado - 0.6,
+    `hoje ${coer.cardPeso} kg · balança ${coer.pesoEsperado.toFixed(1)} kg · GMD ${coer.cardGmd}`);
+  // SE A NOTA DIZ "ESTIMATIVA DE HOJE", O CARTÃO NÃO PODE SER A BALANÇA.
+  //
+  // Esta é a conferência que faltava, e a falta dela deixou passar o teste de
+  // mutação: devolvido o defeito — cartões mostrando o peso medido com a nota
+  // ainda declarando "estimativa de hoje" —, TODAS as outras conferências
+  // continuaram verdes, porque coerência interna não vê base declarada
+  // errada. E base errada é pior do que base nenhuma: quem confere na
+  // calculadora erra junto e confia.
+  const diasVao = (() => {
+    const m = /\((\d+)(?:\s+a\s+(\d+))?\s+dias?/.exec(coer.notaRebanho);
+    return m ? Number(m[2] || m[1]) : null;
+  })();
+  const declaraHoje = /estimativa de hoje/.test(coer.notaRebanho);
+  // O limiar tem de ser MAIOR do que o ruído do arredondamento, senão a
+  // conferência passa pelo motivo errado: o peso médio sai arredondado ao
+  // quilo, e multiplicado por N cabeças isso já dá N÷2 kg de folga sozinho.
+  // Medido com a mutação aplicada: 2.673 contra 2.676 kg, 3 kg de diferença
+  // que eram só arredondamento, e o limiar de 0,5 kg deu o defeito por bom.
+  const ruidoDoArredondamento = nProjetados * 0.5 + 1;
+  t.conferir('a nota declara "estimativa de hoje" e o cartão não é a balança',
+    !declaraHoje || !diasVao || coer.cardGmd === 0 || kgNaNota == null
+      || Math.abs(coer.cardPeso * nProjetados - kgNaNota) > ruidoDoArredondamento,
+    `hoje ${coer.cardPeso} kg × ${nProjetados} = ${(coer.cardPeso * nProjetados).toFixed(0)} kg`
+    + ` · balança declarada ${kgNaNota} kg · diferença ${Math.abs(coer.cardPeso * nProjetados - kgNaNota).toFixed(0)} kg`
+    + ` · ruído do arredondamento ${ruidoDoArredondamento} kg · ${diasVao} dias · GMD ${coer.cardGmd}`);
+  t.conferir('e anda no sentido do GMD',
+    !declaraHoje || !diasVao || coer.cardGmd <= 0 || kgNaNota == null
+      || coer.cardPeso * nProjetados > kgNaNota,
+    `hoje ${(coer.cardPeso * nProjetados).toFixed(0)} kg · balança ${kgNaNota} kg · GMD ${coer.cardGmd}`);
   t.conferir('GMD médio confere', Math.abs(coer.cardGmd - coer.gmdEsperado) < 0.006,
     `${coer.cardGmd} vs ${coer.gmdEsperado.toFixed(3)}`);
   t.conferir('Vendidas lista todos os vendidos', coer.nVendTela === coer.nVend, `${coer.nVendTela} vs ${coer.nVend}`);

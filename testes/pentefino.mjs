@@ -110,15 +110,25 @@ export default async function () {
     /4 animais sem pesagem não entram no peso médio nem no total/.test(semPeso.nota),
     semPeso.nota);
 
+  // A NOTA MUDOU DE PAPEL: ERA SÓ RESSALVA, AGORA É A BASE.
+  //
+  // Antes ela sumia quando não havia nada a ressalvar, e a conferência exigia
+  // isso. Depois que os cartões passaram a mostrar o peso de HOJE, a nota
+  // passou a carregar a base declarada — de quando é a balança, quantos dias
+  // foram projetados e com que GMD —, e base não some: número de peso sem base
+  // é número que ninguém confere. O que TEM de sumir é a ressalva de animal
+  // sem pesagem, que é o defeito que esta seção vigia.
   const semNota = await pagina.evaluate(() => {
-    // Todos pesados: nada a ressalvar, e a nota some.
     weighings = animals.map((a, i) => ({ id: 'z' + i, animalId: a.id, date: '2026-09-10',
       weight: 450, jejum: false }));
     render();
     return { escondida: $('bov-gmd-nota').hidden, texto: $('bov-gmd-nota').textContent };
   });
-  t.conferir('com todos pesados, a ressalva some da tela',
-    semNota.escondida && semNota.texto === '', semNota.texto);
+  t.conferir('com todos pesados, a ressalva de "sem pesagem" some da tela',
+    !/sem pesagem/.test(semNota.texto), semNota.texto);
+  t.conferir('mas a base dos cartões continua declarada',
+    !semNota.escondida && /peso médio, média em @ e total do rebanho/i.test(semNota.texto),
+    semNota.texto);
 
   // ---------- nenhuma porta cria jejum por engano ----------
   // A fazenda pesa SEMPRE sem jejum. Com a caixa de marcar fora da tela, não
