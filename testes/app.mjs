@@ -588,7 +588,14 @@ export default async function () {
       texto: m.innerText.replace(/\s+/g, ' ') };
   });
   t.conferir('o menu abre a tela e sai da frente', ic.abriu && ic.menuFechou);
-  t.conferir('mostra o logo novo para comparar', ic.logo === 'icone-fazenda-js.png', ic.logo);
+  // A URL agora leva versão — sem ela o navegador serve a logo velha do cache
+  // e o arquivo novo nunca chega na tela. A conferência passa a cobrar o
+  // ARQUIVO certo, deixando a versão de fora: prendê-la ao texto exato fazia
+  // o conserto do cache ser lido como quebra.
+  t.conferir('mostra o logo novo para comparar',
+    ic.logo.split('?')[0] === 'icone-fazenda-js.png', ic.logo);
+  t.conferir('e com versão na URL, senão o cache serve a logo velha',
+    /\?v=/.test(ic.logo), ic.logo);
   t.conferir('a imagem do logo carrega de verdade',
     await pagina.evaluate(() => { const i = $('modal-icone').querySelector('.ic-logo');
       return i.complete && i.naturalWidth > 0; }));
