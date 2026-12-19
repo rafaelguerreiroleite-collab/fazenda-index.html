@@ -228,7 +228,18 @@ export default async function () {
   // Seis segmentos não cabem em 390 px: "Financeiro" e "Custos" ficavam fora da
   // tela sem nenhuma pista de que existiam, e quem nunca arrastou aquela linha
   // não sabia que as duas telas existiam.
-  t.secao('a linha de segmentos avisa que continua');
+  // A FILEIRA DE SEGMENTOS AGORA É DA TELA LARGA.
+  //
+  // No celular ela saiu de vista: quem navega é a barra de baixo, e foi
+  // justamente a rolagem lateral desta fileira que motivou a barra — o dono
+  // mandou a foto com "MORTALI..." cortado na borda.
+  //
+  // Mas no computador ela continua existindo e continua rolando quando há
+  // segmento demais, então a conferência continua valendo — no tamanho de tela
+  // em que o comportamento existe. Apagá-la seria perder a vigilância sobre um
+  // comportamento que não sumiu, só mudou de lugar.
+  await pagina.setViewportSize({ width: 820, height: 800 });
+  t.secao('a linha de segmentos avisa que continua (tela larga)');
   const seg = await pagina.evaluate(`(function () {
     animals = [{ id: 'a1', ident: 'BR01' }]; weighings = [];
     bovT = []; avT = []; gerT = []; items = []; moves = [];

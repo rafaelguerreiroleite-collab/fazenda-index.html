@@ -18,7 +18,10 @@
 // - o arquivo "maskable" cabe no círculo de 80% que o Android garante.
 import { servir, abrirApp, placar } from './apoio.mjs';
 
-const VERDE = [34, 84, 55];          // #225437
+// A marca passou a ser a da logo: preto e branco. O verde saiu do aplicativo
+// inteiro, e o ícone acompanha — ícone de uma cor e tela de outra é a primeira
+// coisa que denuncia um aplicativo malcuidado.
+const PRETO = [10, 10, 10];          // #0A0A0A
 
 // nome, lado, fração da largura que a moeda ocupa
 const ICONES = [
@@ -47,22 +50,34 @@ const MEDIR = `(nome => new Promise(ok => {
     // A moeda é clara; o fundo é o verde escuro. Separar por luminância é
     // suficiente e não depende da cor exata do miolo do logo.
     const claro = (x, y) => { const p = em(x, y); return p[0] + p[1] + p[2] > 420; };
+    // A CAIXA DO DESENHO INTEIRO, e não duas varreduras pelo meio.
+    //
+    // Varrer a linha do meio dá o diâmetro quando o desenho é um DISCO, que
+    // era a logo antiga. A nova é um anel com o arco "FAZENDA" por cima: o
+    // meio vertical do desenho cai ABAIXO do ponto mais largo do anel, e a
+    // varredura media 62,5% onde o desenho ocupa 64%, e acusava descentrado
+    // um ícone que está centrado. Media errado, não achou erro.
     const meio = Math.floor(n / 2);
-    let esq = 0, dir = 0, topo = 0, baixo = 0;
-    while (esq < n && !claro(esq, meio)) esq++;
-    while (dir < n && !claro(n - 1 - dir, meio)) dir++;
-    while (topo < n && !claro(meio, topo)) topo++;
-    while (baixo < n && !claro(meio, n - 1 - baixo)) baixo++;
+    let x0 = n, x1 = -1, y0 = n, y1 = -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (!claro(x, y)) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const esq = x0, dir = n - 1 - x1, topo = y0, baixo = n - 1 - y1;
 
     // Quantos pixels a borda leva para sair do verde e chegar no claro.
+    // Nitidez da borda: medida na altura do meio da CAIXA, que é onde o
+    // traço cruza, e não no meio do quadrado, que pode cair no vazio.
+    const linha = Math.floor((y0 + y1) / 2);
     let virada = 0;
     for (let x = esq - 4; x < esq + 4; x++) {
       if (x < 0 || x >= n) continue;
-      const p = em(x, meio), soma = p[0] + p[1] + p[2];
+      const p = em(x, linha), soma = p[0] + p[1] + p[2];
       if (soma > 200 && soma <= 420) virada++;
     }
     ok({ n, transparentes, canto: em(1, 1), esq, dir, topo, baixo,
-         largura: n - esq - dir, altura: n - topo - baixo, virada });
+         largura: x1 - x0 + 1, altura: y1 - y0 + 1, virada });
   };
   img.onerror = () => ok(null);
   img.src = nome + '?m=' + Math.random();
@@ -73,6 +88,12 @@ export default async function () {
   const { navegador, pagina, errosJS } = await abrirApp(s.url);
   const t = placar('Ícones do aplicativo');
 
+  // A proporção da ARTE, lida da própria logo de origem. Cravar um número aqui
+  // seria ter de reescrever o teste a cada retoque na marca; lendo da origem,
+  // ele continua cobrando a mesma coisa — que o gerador não distorça.
+  const origem = await pagina.evaluate(`(${MEDIR})('logo.png')`);
+  const proporcaoOrigem = origem ? origem.altura / origem.largura : 1;
+
   for (const [nome, lado, fracao] of ICONES) {
     t.secao(nome);
     const m = await pagina.evaluate(`(${MEDIR})(${JSON.stringify(nome)})`);
@@ -80,17 +101,29 @@ export default async function () {
 
     t.conferir('tem o tamanho declarado', m.n === lado, `${m.n}x${m.n}`);
     t.conferir('não tem pixel transparente', m.transparentes === 0, String(m.transparentes));
-    t.conferir('o canto é o verde da marca',
-      m.canto.slice(0, 3).every((v, i) => v === VERDE[i]), m.canto.slice(0, 3).join(','));
+    t.conferir('o canto é o preto da marca',
+      m.canto.slice(0, 3).every((v, i) => v === PRETO[i]), m.canto.slice(0, 3).join(','));
 
     const frac = m.largura / m.n;
     t.conferir('a moeda ocupa a fração pretendida', Math.abs(frac - fracao) < 0.005,
       `${(frac * 100).toFixed(1)}% (queria ${(fracao * 100).toFixed(0)}%)`);
-    t.conferir('a moeda é redonda, não oval', Math.abs(m.largura - m.altura) <= 1,
-      `${m.largura}x${m.altura}`);
-    t.conferir('as quatro margens são iguais',
-      Math.abs(m.esq - m.dir) <= 1 && Math.abs(m.topo - m.baixo) <= 1
-      && Math.abs(m.esq - m.topo) <= 1,
+    // A logo ANTIGA era uma moeda — um disco — e "redonda" era a conferência
+    // certa. A nova é traço, com o arco "FAZENDA" passando por cima do anel:
+    // ela é mais alta que larga POR DESENHO, e exigir redondo reprovaria a
+    // arte em vez do gerador.
+    //
+    // O que a conferência protegia continua valendo: que o gerador não
+    // DISTORÇA. Então ela passa a comparar a proporção do ícone com a da
+    // origem — esticar o anel para caber num quadrado deixaria oval, e oval
+    // num ícone de 60 px na tela de início se vê.
+    t.conferir('o desenho não foi distorcido em relação à logo de origem',
+      Math.abs(m.altura / m.largura - proporcaoOrigem) < 0.02,
+      `${m.largura}x${m.altura} = ${(m.altura / m.largura).toFixed(3)} · origem ${proporcaoOrigem.toFixed(3)}`);
+    // Centrado nos dois eixos. A terceira comparação — esquerda igual a topo —
+    // só valia enquanto o desenho era redondo; com desenho mais alto que
+    // largo ela é impossível de satisfazer sem descentralizar de propósito.
+    t.conferir('o desenho está centrado nos dois eixos',
+      Math.abs(m.esq - m.dir) <= 1 && Math.abs(m.topo - m.baixo) <= 1,
       `e${m.esq} d${m.dir} t${m.topo} b${m.baixo}`);
     t.conferir('a borda é limpa, não borrada', m.virada <= 2, m.virada + 'px de transição');
   }

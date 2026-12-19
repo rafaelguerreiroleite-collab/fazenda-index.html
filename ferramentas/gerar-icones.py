@@ -45,7 +45,10 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 ORIGEM = RAIZ / 'logo.png'
 
-VERDE = (34, 84, 55)        # #225437, o mesmo verde da marca no aplicativo
+# A marca passou a ser a da logo: preto e branco. O verde #225437 saiu do
+# aplicativo inteiro e sai daqui junto — ícone de uma cor e tela de outra é a
+# primeira coisa que denuncia um aplicativo malcuidado.
+PRETO = (10, 10, 10)        # #0A0A0A
 SS = 4                      # superamostragem: desenha 4x maior e reduz
 
 # nome, lado em px, quanto da largura a moeda ocupa
@@ -57,45 +60,46 @@ SAIDAS = [
 ]
 
 
-def cor_de_fundo_do_logo(logo):
-    """A cor que preenche a moeda no arquivo de origem — não é branco puro."""
-    px = logo.load()
-    return px[logo.size[0] // 2, 8][:3]
+def caixa_do_desenho(cinza):
+    """Onde o traço branco começa e termina no arquivo de origem.
 
-
-def mascara_redonda(d):
-    """Círculo de diâmetro d com a borda lisa, desenhado grande e reduzido.
-
-    Só a máscara passa pela ampliação: ela é geometria pura, então reduzir
-    depois devolve uma borda macia sem borrar desenho nenhum.
+    A logo antiga era uma MOEDA: um disco claro, e o recorte circular servia.
+    A nova é traço branco sobre preto, com o arco "FAZENDA" passando por cima
+    do anel — recortar num círculo cortaria o arco fora. Então o enquadramento
+    sai da caixa do desenho, e o desenho é colado inteiro.
     """
-    m = Image.new('L', (d * SS, d * SS), 0)
-    ImageDraw.Draw(m).ellipse([0, 0, d * SS - 1, d * SS - 1], fill=255)
-    return m.resize((d, d), Image.LANCZOS)
+    return cinza.point(lambda v: 255 if v > 40 else 0).getbbox()
 
 
-def gerar(logo, chapado, lado, fracao_moeda):
-    tela = Image.new('RGB', (lado, lado), VERDE)
-    d = int(round(lado * fracao_moeda))       # diâmetro da moeda
-    canto = (lado - d) // 2
-    # Um único redimensionamento do bitmap, da origem para o tamanho final.
-    tela.paste(chapado.resize((d, d), Image.LANCZOS), (canto, canto), mascara_redonda(d))
+def gerar(traco, lado, fracao):
+    """Desenho branco, centrado, ocupando `fracao` da largura, sobre preto.
+
+    A proporção do desenho é preservada: esticar para caber num quadrado
+    deixaria o anel oval, e oval num ícone de 60 px na tela de início se vê.
+    """
+    tela = Image.new('RGB', (lado, lado), PRETO)
+    alvo_l = int(round(lado * fracao))
+    w, h = traco.size
+    alvo_a = int(round(alvo_l * h / w))
+    # Máscara ampliada e reduzida num passo só: é geometria do traço, e é dela
+    # que vem a borda macia sem borrar o desenho.
+    m = traco.resize((alvo_l * SS, alvo_a * SS), Image.LANCZOS).resize((alvo_l, alvo_a), Image.LANCZOS)
+    tela.paste(Image.new('RGB', (alvo_l, alvo_a), (255, 255, 255)),
+               ((lado - alvo_l) // 2, (lado - alvo_a) // 2), m)
     return tela
 
 
 def main():
-    logo = Image.open(ORIGEM).convert('RGBA')
+    logo = Image.open(ORIGEM).convert('L')
     if logo.size[0] != logo.size[1]:
         raise SystemExit('logo.png precisa ser quadrado')
-    # Cantos transparentes preenchidos com a cor de dentro da moeda, ANTES de
-    # redimensionar: é o que evita a franja escura na borda.
-    chapado = Image.new('RGB', logo.size, cor_de_fundo_do_logo(logo))
-    chapado.paste(logo, (0, 0), logo)
+    cx = caixa_do_desenho(logo)
+    traco = logo.crop(cx)
     for nome, lado, fracao in SAIDAS:
         # Sem canal alpha: o iOS compõe ícone transparente sobre preto, e o
         # resultado é uma moldura preta que ninguém pediu.
-        gerar(logo, chapado, lado, fracao).save(RAIZ / nome, 'PNG', optimize=True)
-        print(f'{nome:24} {lado}x{lado}  moeda {fracao:.0%}')
+        gerar(traco, lado, fracao).save(RAIZ / nome, 'PNG', optimize=True)
+        print(f'{nome:24} {lado}x{lado}  desenho {fracao:.0%}')
 
 
 if __name__ == '__main__':
