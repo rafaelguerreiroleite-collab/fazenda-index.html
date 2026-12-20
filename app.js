@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 127;
+const VERSAO = 128;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -1275,17 +1275,63 @@ function gmdEntrePesagens(lista) {
 // E os dois totais somam exatamente os MESMOS animais — os que têm pesagem.
 // Sem isso, a diferença entre eles deixaria de ser ganho e passaria a ser troca
 // de população, que é o erro que o comparativo de pesagens existe para evitar.
-// O GMD que o REBANHO mostrou na última virada de pesagem: quilo ganho por
-// cabeça dividido pelos dias, entre as duas últimas rodadas, contando só quem
-// subiu na balança nas DUAS e na mesma condição. É o mesmo número que o bloco
-// "GMD do rebanho" já mostra como "última pesagem" — vive aqui, numa função
-// só, para o valor do rebanho e aquele bloco nunca divergirem.
-function gmdMedidoDoRebanho() {
+// O GMD DO REBANHO — NUM LUGAR SÓ, E DIZENDO DE ONDE VEIO.
+//
+// Primeira medida: a virada de pesagem. Quilo ganho por cabeça dividido pelos
+// dias, entre as duas últimas rodadas, contando só quem subiu na balança nas
+// DUAS e na mesma condição. É a medida mais limpa que existe aqui, porque é o
+// mesmo lote comparado consigo mesmo.
+//
+// SÓ QUE ELA SOME, E SOME NO DIA A DIA DA FAZENDA.
+//
+// Basta UM animal pesado fora da rodada — o boi que sobe na balança no dia da
+// venda, o que se pesa doente, a conferida de um que morreu — para as "duas
+// últimas rodadas" deixarem de ter animal em comum e o comparativo virar nulo.
+// E, nulo, este número era devolvido como "não sei".
+//
+// Medido no aplicativo rodando, 40 animais, 20 com ritmo próprio e 20 com uma
+// pesagem só, preço da arroba a R$ 340:
+//
+//   sem a venda fora de rodada ... 499,2 @ ... R$ 169.728
+//   com a venda fora de rodada ... 478,4 @ ... R$ 162.656
+//
+// R$ 7.072 — 600 kg, 20,8 @ — sumindo porque um boi foi pesado no dia em que
+// foi vendido. Os 20 animais de uma pesagem só paravam de projetar (de
+// "peloRebanho: 20" para "parados: 20") enquanto o cartão "GMD médio", na
+// mesma tela, seguia mostrando 0,75 kg/dia. O número que faltava estava ali.
+// E o Resumo de hoje mostrava "—" para o GMD do rebanho com a data da última
+// pesagem do lado — base declarada que a conta não tinha usado.
+//
+// Agora, quando a virada de pesagem não existe, vale a média do ritmo MEDIDO
+// de cada animal. Também é balança, não palpite: é o mesmo número do cartão
+// "GMD médio". A origem volta junto, porque tela nenhuma pode mostrar este
+// número sem dizer qual das duas medidas usou.
+function gmdDoRebanho() {
   const c = comparativoRebanho();
-  if (!c || !(c.dias > 0)) return null;
-  const g = c.kgMedio / c.dias;
-  return Number.isFinite(g) ? g : null;
+  if (c && c.dias > 0) {
+    const g = c.kgMedio / c.dias;
+    if (Number.isFinite(g)) return { gmd: g, origem: 'rodada', n: c.n, de: c.de, ate: c.ate };
+  }
+  // ritmoMedioDosAnimais e não um laço novo aqui: escrevi o laço à mão na
+  // primeira versão deste conserto e já eram DUAS cópias da mesma média no
+  // mesmo arquivo — exatamente o que a regra existe para impedir.
+  const r = ritmoMedioDosAnimais(null);
+  return r.gmd == null ? { gmd: null, origem: null, n: 0 }
+    : { gmd: r.gmd, origem: 'animais', n: r.n };
 }
+// A frase que acompanha o GMD do rebanho. Mora aqui para o Resumo de hoje, o
+// cartão e o relatório declararem a MESMA base com as mesmas palavras.
+function baseDoGmdRebanho(q) {
+  if (!q || q.gmd == null) return 'faltam duas pesagens';
+  return q.origem === 'rodada'
+    ? `kg/dia · virada de pesagem de ${fmtBR(q.de)} a ${fmtBR(q.ate)} · ${q.n} ${q.n > 1 ? 'animais nas duas' : 'animal nas duas'}`
+    // "sem virada de pesagem para comparar" era a frase daqui, e ela REPETIA o
+    // nome da outra medida. Um conferidor que procura "virada de pesagem" no
+    // apoio achava a palavra justamente onde ela não vale — e quem lê correndo
+    // também acharia. Base declarada não pode usar o nome da base que não usou.
+    : `kg/dia · média do ritmo de ${q.n} ${q.n > 1 ? 'animais' : 'animal'} · sem duas rodadas de curral para comparar`;
+}
+const gmdMedidoDoRebanho = () => gmdDoRebanho().gmd;
 function valorDoRebanho(gmdSim) {
   const preco = Number.isFinite(custoParams.precoArroba) && custoParams.precoArroba > 0
     ? custoParams.precoArroba : null;
@@ -1314,7 +1360,12 @@ function valorDoRebanho(gmdSim) {
   // Com GMD DIGITADO nada disso vale: ali o dono está simulando "e se todos
   // fizessem 0,400", e a resposta tem de ser sobre todos.
   const informado = Number.isFinite(gmdSim) ? gmdSim : null;
-  const medido = informado == null ? gmdMedidoDoRebanho() : null;
+  // qRebanho e não só o número: a tela tem de poder dizer QUAL medida do
+  // rebanho carregou os animais de uma pesagem só — a virada de curral ou a
+  // média do ritmo de cada um. "Pelo GMD do rebanho" sozinho não é base
+  // declarada, é um apelido para duas contas diferentes.
+  const qRebanho = informado == null ? gmdDoRebanho() : null;
+  const medido = qRebanho ? qRebanho.gmd : null;
   const gmd = informado != null ? informado : medido;
   const origemGmd = informado != null ? 'informado' : (medido != null ? 'medido' : null);
   let kg = 0, kgHoje = 0, n = 0;
@@ -1345,6 +1396,11 @@ function valorDoRebanho(gmdSim) {
     // devolvia vão vazio — enquanto TRÊS animais tinham sido projetados aqui.
     // Medido: 1.348 kg calculados e 1.231 kg na tela, que ainda dizia "a
     // última pesagem de cada um".
+    //
+    // (Desde o conserto de gmdDoRebanho, "sem comparativo" já não deixa o GMD
+    // do rebanho nulo — ele cai na média do ritmo medido de cada animal. O vão
+    // continua saindo daqui de qualquer forma: ele é dos animais que
+    // PROJETARAM, e isso só este laço sabe.)
     if (e.projetou) {
       if (vaoMin == null || e.dias < vaoMin) vaoMin = e.dias;
       if (vaoMax == null || e.dias > vaoMax) vaoMax = e.dias;
@@ -1357,6 +1413,11 @@ function valorDoRebanho(gmdSim) {
   return {
     preco, rend: settings.yield, n, semPeso: ativos.length - n, hoje,
     gmd, origemGmd, dias: vao.max || 0, vao,
+    // De qual das duas medidas do rebanho saiu o GMD que carregou os animais
+    // sem ritmo próprio: 'rodada' (virada de curral) ou 'animais' (média do
+    // ritmo de cada um). Vai junto porque a ressalva tem de dizer isso.
+    origemRebanho: qRebanho ? qRebanho.origem : null,
+    nRebanho: qRebanho ? qRebanho.n : 0,
     comProprio, peloRebanho, parados,
     kg, arrobas, valor: preco == null ? null : arrobas * preco,
     // Vale para os dois lados: com GMD negativo — seca, por exemplo — a
@@ -1413,13 +1474,22 @@ function comparativoRebanho() {
 // O GMD médio do rebanho — média simples do GMD de cada animal — calculado
 // como ele ERA numa data passada. É o mesmo número do cartão, só que parado no
 // tempo: é isso que o torna comparável com o de hoje.
-function gmdMedioDoRebanho(ate) {
+function gmdMedioDoRebanho(ate) { return ritmoMedioDosAnimais(ate).gmd; }
+// A média do ritmo medido de cada animal, com a CONTAGEM de quantos entraram
+// nela. A contagem existe porque quem lê o número tem de poder conferir sobre
+// quantos animais ele foi feito — número sem essa contagem é número que o dono
+// não tem como checar. Animal em condição misturada (jejum contra cheio) fica
+// de fora pelo mesmo motivo que o comparativo o deixa: ali a diferença é
+// rúmen, não ganho.
+function ritmoMedioDosAnimais(ate) {
   const vals = animals.filter(noRebanho).map(a => {
     const ws = ate ? wOf(a.id).filter(w => w.date <= ate) : wOf(a.id);
     const g = gmdInfo(ws);
     return Number.isFinite(g.gmd) && !g.misto ? g.gmd : null;
   }).filter(v => v !== null);
-  return vals.length ? vals.reduce((x, g) => x + g, 0) / vals.length : null;
+  return vals.length
+    ? { gmd: vals.reduce((x, g) => x + g, 0) / vals.length, n: vals.length }
+    : { gmd: null, n: 0 };
 }
 // A faixa do GMD em palavra. A cor já dizia isso, mas cor não se lê em voz
 // alta, não sobrevive ao sol na tela e não ajuda quem enxerga pouco — e a
@@ -2160,7 +2230,10 @@ function renderRebanho() {
   if (V && V.temProjecao) {
     const comoDetalhe = [
       V.comProprio ? `${V.comProprio} pelo ritmo do próprio animal` : '',
-      V.peloRebanho ? `${V.peloRebanho} pelo GMD do rebanho` : '',
+      V.peloRebanho ? `${V.peloRebanho} pelo GMD do rebanho (${
+        V.origemRebanho === 'rodada' ? 'virada de curral'
+        : V.origemRebanho === 'animais' ? `média do ritmo de ${V.nRebanho}`
+        : 'informado'})` : '',
       V.parados ? `${V.parados} parado${V.parados > 1 ? 's' : ''} na balança, sem GMD` : ''
     ].filter(Boolean).join(', ');
     ressalvas.push(`Peso médio, média em @ e total do rebanho são a estimativa de hoje: `
@@ -3442,7 +3515,12 @@ document.addEventListener('click', e => {
   // conta do Geral para dentro de Bovinos — a marca de paga se perdia e ainda
   // nascia um lançamento duplicado no livro errado.
   upsert(colLivro(livro), t);
-  render(); toast('Marcado como pago');
+  // O aviso tem de dizer o que ACONTECEU. Medido no aplicativo rodando: dar
+  // baixa numa venda de gado a receber perguntava "Marcar como RECEBIDO?" e,
+  // depois do sim, avisava "Marcado como pago" — a tela afirmando que a
+  // fazenda pagou R$ 8.200,50 que ela acabou de receber. Mesmo gesto, dois
+  // sentidos de dinheiro, e o aviso só conhecia um deles.
+  render(); toast(ehRec ? 'Marcado como recebido' : 'Marcado como pago');
   // Este é o caminho MAIS usado para quitar uma conta — mais que abrir o
   // formulário. Sem o cancelamento aqui, o alarme dela seguiria tocando no
   // celular justamente para quem usa o aplicativo do jeito mais natural.
@@ -3625,9 +3703,7 @@ function renderHome() {
 
   // ---- os três cartões ----
   const vr = valorDoRebanho(NaN);
-  const gmdReb = gmdMedidoDoRebanho();
-  const ultima = weighings.filter(w => ativos.some(a => a.id === w.animalId))
-    .map(w => w.date).sort().pop() || null;
+  const qGmd = gmdDoRebanho();
   // A composição do rebanho: a categoria mais numerosa, que é o que o dono
   // diria se alguém perguntasse "o que você tem aí".
   const porCat = {};
@@ -3646,8 +3722,15 @@ function renderHome() {
       // Sem preço informado não há valor: dizer R$ 0 seria afirmar que o
       // rebanho não vale nada.
       valorHoje != null ? fmtRSgrande(valorHoje) : 'informe o preço da @ em Custos')
-    + cartao(gmdReb != null ? fmtN(gmdReb, 2) : '—', 'GMD últ. pesagem',
-      ultima ? `kg/dia · ${fmtBR(ultima)}` : 'faltam duas pesagens');
+    // O APOIO DIZ QUAL DAS DUAS MEDIDAS SAIU, não só a data da balança.
+    //
+    // Mostrava "—" como valor e "kg/dia · 09/11/26" embaixo: um traço dizendo
+    // "não sei", com a data de uma pesagem do lado, como se o aplicativo
+    // soubesse QUANDO e não QUANTO. Base declarada errada é pior do que não
+    // declarar — e, pior, a aba Rebanho mostrava 0,75 kg/dia para o mesmo
+    // rebanho no mesmo segundo. Agora as duas telas chamam gmdDoRebanho.
+    + cartao(qGmd.gmd != null ? fmtN(qGmd.gmd, 2) : '—', 'GMD do rebanho',
+      baseDoGmdRebanho(qGmd));
 
   // ---- a faixa de atenção, só quando há o que atender ----
   //
@@ -6663,7 +6746,6 @@ function exportRelatorio(qual) {
     const mortos = animals.filter(a => a.dead);
     const pesos = noRebanhoAgora.map(pesoNaBalanca).filter(Number.isFinite);
     const kgTotal = pesos.reduce((s2, w) => s2 + w, 0);
-    const gmds = noRebanhoAgora.map(a => gmdTotal(wOf(a.id))).filter(Number.isFinite);
     const base = noRebanhoAgora.length + mortos.length;
     // O estoque por CABEÇA vem antes da contagem por ficha: são números
     // diferentes de propósito, e o relatório precisa dizer os dois para que
@@ -6702,8 +6784,16 @@ function exportRelatorio(qual) {
     info('Rebanho', 'Arrobas no rebanho', pesos.length ? fmtN(arrobasDe(kgTotal, settings.yield), 1) + ' @' : '—',
       `rendimento de carcaça ${fmtN(settings.yield, 0)}% · ${naBalanca}`);
     info('Rebanho', 'Peso médio', pesos.length ? fmtN(kgTotal / pesos.length, 0) + ' kg' : '—', naBalanca);
-    info('Rebanho', 'GMD médio', gmds.length ? fmtN(gmds.reduce((s2, g) => s2 + g, 0) / gmds.length, 3) + ' kg/dia' : '—',
-      `${gmds.length} animal(is) com duas pesagens ou mais`);
+    // A MESMA média do cartão "GMD médio" da aba Rebanho, pela mesma função.
+    //
+    // Aqui havia a TERCEIRA cópia escrita à mão de "o GMD do rebanho": o
+    // Resumo de hoje usava a virada de pesagem, o cartão usava a média dos
+    // animais, e este laço fazia a média sem descartar condição misturada.
+    // Três contas para um número só é como uma delas passa a mentir sem
+    // ninguém descobrir qual — e o contador recebia a que ninguém conferia.
+    const rGmd = ritmoMedioDosAnimais(null);
+    info('Rebanho', 'GMD médio', rGmd.gmd != null ? fmtN(rGmd.gmd, 3) + ' kg/dia' : '—',
+      `${rGmd.n} animal(is) com duas pesagens na mesma condição · média do ritmo de cada um`);
 
     items.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR')).forEach(it => {
       const q = qtyOf(it.id), med = avgCostOf(it.id);

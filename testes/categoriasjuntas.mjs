@@ -359,11 +359,29 @@ export default async function () {
     $('bov-gmd-sim').value = '';
     tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     const vr = valorDoRebanho(NaN);
-    // O peso que CADA um deveria ter pelo ritmo dele — conta independente,
-    // escrita aqui, sem chamar a do aplicativo.
+    const texto = document.getElementById('bov-valor').textContent.replace(/\s+/g, ' ');
+    // A CONTA É REFEITA NA CALCULADORA, COM O QUE A TELA DECLARA.
+    //
+    // Esta conferência somava à mão e gravava a regra VELHA: animal de uma
+    // pesagem só ficava parado na balança. Quando o GMD do rebanho passou a
+    // sobreviver a um boi pesado fora da rodada, ela acusou 1.404,2 contra
+    // 1.347,5 — e estava errada ela, não o aplicativo: a diferença eram
+    // justamente os dois animais que voltaram a andar. Conferidor que
+    // reimplementa a fórmula concorda com a regra que estava no código quando
+    // ele foi escrito, inclusive depois que essa regra deixa de valer.
+    //
+    // Agora: quem tem duas pesagens anda pelo ritmo das DUAS (aritmética que o
+    // dono faz na calculadora, com os números que estão na tela); quem tem uma
+    // só anda pelo GMD que o BLOCO DECLARA, lido do texto do bloco. Se a tela
+    // declarar uma base e usar outra, as duas contas deixam de fechar.
+    const gmdDeclarado = (() => {
+      const m = texto.match(/pelo GMD do rebanho \(([\d,]+)\)/);
+      return m ? Number(m[1].replace(',', '.')) : null;
+    })();
     const dias = (a, b) => Math.round((Date.UTC(+b.slice(0,4), +b.slice(5,7)-1, +b.slice(8,10))
       - Date.UTC(+a.slice(0,4), +a.slice(5,7)-1, +a.slice(8,10))) / 86400000);
     let esperado = 0;
+    const semRitmo = [];
     animals.forEach(a => {
       const ws = wOf(a.id);
       const ult = ws[ws.length - 1];
@@ -371,22 +389,44 @@ export default async function () {
         const ant = ws[ws.length - 2];
         const g = (ult.weight - ant.weight) / dias(ant.date, ult.date);
         esperado += ult.weight + g * dias(ult.date, hoje);
-      } else esperado += ult.weight;
+      } else {
+        semRitmo.push(a.id);
+        // Arredondado como a tela escreve (três casas): é com esse número que
+        // o dono confere, e é ele que tem de reproduzir o total mostrado.
+        esperado += ult.weight + (gmdDeclarado == null ? 0 : gmdDeclarado) * dias(ult.date, hoje);
+      }
     });
     return { kgHoje: vr.kgHoje, kg: vr.kg, esperado, temProjecao: vr.temProjecao,
       comProprio: vr.comProprio, peloRebanho: vr.peloRebanho, parados: vr.parados,
-      vao: vr.vao,
-      texto: document.getElementById('bov-valor').textContent.replace(/\s+/g, ' ') };
+      vao: vr.vao, gmdDeclarado, semRitmo: semRitmo.length,
+      origemRebanho: vr.origemRebanho, nRebanho: vr.nRebanho,
+      qRebanho: gmdDoRebanho(), nota: document.getElementById('bov-gmd-nota').textContent.replace(/\s+/g, ' '),
+      texto };
   });
-  t.conferir('o peso de hoje é o de cada um pelo ritmo dele, somado',
-    Math.abs(prev.kgHoje - prev.esperado) < 0.01,
-    `${prev.kgHoje.toFixed(1)} vs ${prev.esperado.toFixed(1)}`);
+  // Tolerância de meio quilo nos dois animais que andam pelo GMD arredondado
+  // que a tela escreve: 0,667 contra 0,6666… em 30 e em 55 dias dá 2 cg de
+  // diferença por animal. Apertar mais do que isso seria cobrar da tela uma
+  // casa decimal que ela não mostra.
+  const ruidoDoArredondamento = prev.semRitmo * 0.5;
+  t.conferir('o peso de hoje é o de cada um pelo ritmo dele, somado — e, sem ritmo, pelo GMD que a tela declara',
+    Math.abs(prev.kgHoje - prev.esperado) < 0.01 + ruidoDoArredondamento,
+    `${prev.kgHoje.toFixed(1)} vs ${prev.esperado.toFixed(1)} (GMD declarado ${prev.gmdDeclarado})`);
   t.conferir('e é diferente do que daria um GMD só para todos',
     Math.abs(prev.kgHoje - prev.kg) > 1,
     `balança ${prev.kg.toFixed(0)} kg · hoje ${prev.kgHoje.toFixed(0)} kg`);
-  t.conferir('a contagem declarada bate com o rebanho: 3 com ritmo próprio, 2 sem',
-    prev.comProprio === 3 && prev.parados === 2,
+  // SEM VIRADA DE CURRAL, O REBANHO AINDA TEM GMD MEDIDO.
+  //
+  // Este cenário não tem duas rodadas com animal em comum — cada um foi pesado
+  // em janela própria. Antes, nesse estado, o GMD do rebanho era nulo e os
+  // dois animais de uma pesagem só PARAVAM: 2 parados, 1.347 kg. Medido em
+  // fazenda de 40 cabeças a R$ 340 a arroba, o mesmo defeito valia R$ 7.072.
+  t.conferir('sem virada de curral, os dois de uma pesagem só andam pelo ritmo medido do rebanho',
+    prev.comProprio === 3 && prev.peloRebanho === 2 && prev.parados === 0,
     `${prev.comProprio} próprio · ${prev.peloRebanho} rebanho · ${prev.parados} parados`);
+  t.conferir('e o bloco declara qual medida do rebanho carregou esses dois',
+    prev.origemRebanho === 'animais' && /m[eé]dia do ritmo de 3/.test(prev.nota)
+      && prev.gmdDeclarado != null,
+    `origem ${prev.origemRebanho} · declarado ${prev.gmdDeclarado} · ${prev.nota.slice(0, 160)}`);
   t.conferir('e a tela escreve essa contagem',
     /3 animal\(is\) pelo próprio GMD/.test(prev.texto), prev.texto.slice(0, 220));
   // Projetou tem de ser "o peso mudou", e não "existe um GMD do rebanho":

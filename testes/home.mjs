@@ -83,7 +83,21 @@ export default async function () {
       vivos: animals.filter(noRebanho).length,
       arrobas: vr ? (vr.temProjecao ? vr.arrobasHoje : vr.arrobas) : null,
       valor: vr ? (vr.temProjecao ? vr.valorHoje : vr.valor) : null,
-      gmdRebanho: gmdMedidoDoRebanho()
+      gmdRebanho: gmdMedidoDoRebanho(),
+      // O MESMO número, lido da OUTRA tela. Conferir contra a função é
+      // conferir o código contra ele mesmo: a conferência antiga comparava o
+      // cartão com gmdMedidoDoRebanho() e passava verde enquanto a aba
+      // Rebanho mostrava 0,75 kg/dia e o Resumo de hoje mostrava "—" para o
+      // mesmo rebanho no mesmo segundo. Quem pega isso é ler as duas telas.
+      noRebanhoTab: (() => {
+        const antes = [tab, seg];
+        tab = 'bovinos'; seg = 'rebanho'; render();
+        const c2 = [...document.querySelectorAll('#bov-stats .stat-card')]
+          .find(x => /GMD/i.test(x.querySelector('.stat-label').textContent));
+        const v = c2 ? c2.querySelector('.stat-value').textContent.trim() : null;
+        tab = antes[0]; seg = antes[1]; render();
+        return v;
+      })()
     };
   })()`);
   t.conferir('o cartão de animais conta os mesmos que o Rebanho',
@@ -95,9 +109,13 @@ export default async function () {
   t.conferir('e o valor em reais também',
     Math.abs(numero(confere.cartoes['Peso estimado'].apoio) - confere.valor) < 2,
     `${confere.cartoes['Peso estimado'].apoio} vs ${confere.valor.toFixed(0)}`);
-  t.conferir('o GMD é o mesmo que o bloco "GMD do rebanho"',
-    Math.abs(numero(confere.cartoes['GMD últ. pesagem'].valor) - confere.gmdRebanho) < 0.01,
-    `${confere.cartoes['GMD últ. pesagem'].valor} vs ${confere.gmdRebanho.toFixed(3)}`);
+  const cGmd = confere.cartoes['GMD do rebanho'];
+  t.conferir('o Resumo de hoje e a aba Rebanho mostram o MESMO GMD',
+    !!cGmd && cGmd.valor === confere.noRebanhoTab,
+    `Resumo ${cGmd ? cGmd.valor : 'sem cartão'} vs Rebanho ${confere.noRebanhoTab}`);
+  t.conferir('e o cartão declara de qual medida esse GMD saiu',
+    !!cGmd && /virada de pesagem|m[eé]dia do ritmo|faltam duas pesagens/.test(cGmd.apoio),
+    cGmd ? cGmd.apoio : 'sem cartão');
 
   // ---------- 3. "—" quando não dá para saber ----------
   //
@@ -119,7 +137,10 @@ export default async function () {
     return c;
   })()`);
   t.conferir('sem GMD medido, o cartão mostra "—" e não zero',
-    semBase['GMD últ. pesagem'].valor === '—', semBase['GMD últ. pesagem'].valor);
+    semBase['GMD do rebanho'].valor === '—', semBase['GMD do rebanho'].valor);
+  t.conferir('e diz por que não sabe, em vez de pôr uma data do lado do traço',
+    /faltam duas pesagens/.test(semBase['GMD do rebanho'].apoio),
+    semBase['GMD do rebanho'].apoio);
   t.conferir('sem preço da arroba, o valor não vira R$ 0 — a tela pede o preço',
     /informe o preço/.test(semBase['Peso estimado'].apoio),
     semBase['Peso estimado'].apoio);
