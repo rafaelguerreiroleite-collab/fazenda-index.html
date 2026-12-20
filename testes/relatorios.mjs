@@ -336,7 +336,7 @@ export default async function () {
       corpo.length === nDito, `relatório ${nDito} · arquivo ${corpo.length}`);
     const ultimo = corpo[corpo.length - 1];
     const saldoArq = ultimo
-      ? Math.round(parseFloat(ultimo.split(';')[cab.indexOf('saldo_acumulado')]) * 100) : 0;
+      ? Math.round(parseFloat(ultimo.split(';')[cab.indexOf('saldo_acumulado_numero')]) * 100) : 0;
     t.conferir(`${arq}: o saldo do relatório é o saldo acumulado da última linha do arquivo`,
       cent(sal(L, 'Conferência', 'ENTRADAS E SAÍDAS')) === saldoArq,
       `relatório ${sal(L, 'Conferência', 'ENTRADAS E SAÍDAS')} · arquivo ${(saldoArq / 100).toFixed(2)}`);

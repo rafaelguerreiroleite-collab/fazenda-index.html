@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 128;
+const VERSAO = 129;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -1312,12 +1312,44 @@ function gmdDoRebanho() {
     const g = c.kgMedio / c.dias;
     if (Number.isFinite(g)) return { gmd: g, origem: 'rodada', n: c.n, de: c.de, ate: c.ate };
   }
-  // ritmoMedioDosAnimais e não um laço novo aqui: escrevi o laço à mão na
-  // primeira versão deste conserto e já eram DUAS cópias da mesma média no
-  // mesmo arquivo — exatamente o que a regra existe para impedir.
-  const r = ritmoMedioDosAnimais(null);
+  // A RESERVA TEM DE RESPONDER A MESMA PERGUNTA QUE A VIRADA DE CURRAL.
+  //
+  // A primeira versão deste conserto caiu em ritmoMedioDosAnimais, que é a
+  // média do GMD da VIDA INTEIRA de cada animal — o número do cartão "GMD
+  // médio". Mas a virada de curral mede o ganho RECENTE, e gmdDoAnimal projeta
+  // cada animal pelo último intervalo dele. Com isso os dois grupos do mesmo
+  // pasto andavam a ritmos diferentes.
+  //
+  // Medido no aplicativo rodando, 40 animais no mesmo pasto, três rodadas
+  // (seca e depois águas), um boi pesado no dia da venda quebrando a rodada:
+  //
+  //   animal COM ritmo próprio ... 1,000 kg/dia ... 370 -> 410 kg
+  //   animal SEM ritmo próprio ... 0,550 kg/dia ... 320 -> 342 kg
+  //
+  // 82% de diferença na taxa aplicada a bois do mesmo lote, comendo a mesma
+  // coisa, nos mesmos 40 dias — e o rebanho ainda perdia R$ 4.243,20 quando a
+  // rodada quebrava, em vez dos R$ 7.072 de antes mas longe de zero.
+  //
+  // Agora a reserva é a média do ritmo RECENTE, pela MESMA régua de
+  // gmdDoAnimal: intervalo longo o bastante e mesma condição de jejum.
+  const r = ritmoRecenteMedioDosAnimais();
   return r.gmd == null ? { gmd: null, origem: null, n: 0 }
     : { gmd: r.gmd, origem: 'animais', n: r.n };
+}
+// A média do ritmo RECENTE do rebanho: o mesmo número que cada animal usaria
+// para si, só que médio.
+//
+// Chama gmdDoAnimal com rebanho nulo em vez de repetir a régua aqui. A régua
+// — intervalo mínimo e mesma condição — já mora lá, e repetir uma régua é como
+// uma das cópias passa a aceitar o que a outra recusa.
+function ritmoRecenteMedioDosAnimais() {
+  const vals = animals.filter(noRebanho)
+    .map(a => gmdDoAnimal(a, null))
+    .filter(q => q.origem === 'proprio')
+    .map(q => q.gmd);
+  return vals.length
+    ? { gmd: vals.reduce((x, g) => x + g, 0) / vals.length, n: vals.length }
+    : { gmd: null, n: 0 };
 }
 // A frase que acompanha o GMD do rebanho. Mora aqui para o Resumo de hoje, o
 // cartão e o relatório declararem a MESMA base com as mesmas palavras.
@@ -1329,7 +1361,23 @@ function baseDoGmdRebanho(q) {
     // nome da outra medida. Um conferidor que procura "virada de pesagem" no
     // apoio achava a palavra justamente onde ela não vale — e quem lê correndo
     // também acharia. Base declarada não pode usar o nome da base que não usou.
-    : `kg/dia · média do ritmo de ${q.n} ${q.n > 1 ? 'animais' : 'animal'} · sem duas rodadas de curral para comparar`;
+    : `kg/dia · média do ritmo recente de ${q.n} ${q.n > 1 ? 'animais' : 'animal'} · sem duas rodadas de curral para comparar`;
+}
+// A frase que acompanha a OUTRA medida — a média do ritmo de cada animal, que
+// é o cartão da aba Rebanho. Mora aqui ao lado da irmã de propósito: são as
+// duas únicas bases de GMD do aplicativo, e quem mexer numa tem de ver a outra.
+//
+// Não usa as palavras "virada", "rodada" nem "curral". Base declarada que
+// empresta o nome da base que NÃO usou é a armadilha que já pegou o apoio do
+// Resumo: o conferidor acha a palavra certa no lugar errado e aprova, e quem lê
+// correndo também. Aqui o método se descreve inteiro, sem citar o vizinho.
+function baseDoRitmoPorAnimal(q) {
+  if (!q || q.gmd == null) return 'não há duas pesagens na mesma condição para fazer a média';
+  // "de cada um dos 1 animais" é o que sai de plural automático sem pensar: com
+  // um animal só não há média nenhuma, e a frase tem de dizer isso.
+  return (q.n === 1
+    ? 'o GMD do único animal com duas pesagens'
+    : `o GMD de cada um dos ${q.n} animais com duas pesagens`) + ', em kg/dia';
 }
 const gmdMedidoDoRebanho = () => gmdDoRebanho().gmd;
 function valorDoRebanho(gmdSim) {
@@ -1495,6 +1543,31 @@ function ritmoMedioDosAnimais(ate) {
 // alta, não sobrevive ao sol na tela e não ajuda quem enxerga pouco — e a
 // pergunta "0,62 é bom?" continuava sem resposta escrita.
 const FAIXA_GMD = g => !Number.isFinite(g) ? '' : g < 0.4 ? 'fraco' : g < 0.8 ? 'regular' : g < 1.2 ? 'bom' : 'ótimo';
+// A MESMA FAIXA, DIZENDO QUAL É O CORTE.
+//
+// "fraco" sozinho é julgamento sem régua: o dono perguntou de onde vinha e não
+// havia resposta na tela — os cortes (0,40 · 0,80 · 1,20) só existiam no
+// código. Palavra que classifica sem mostrar o corte é palavra que não dá para
+// conferir, e a regra 4 vale para julgamento como vale para número.
+const CORTES_GMD = [[0.4, 'abaixo de 0,40'], [0.8, 'de 0,40 a 0,80'], [1.2, 'de 0,80 a 1,20']];
+// Sem repetir "kg/dia" no parêntese: quem lê isto já tem a unidade escrita ao
+// lado, e a primeira versão saiu "fraco (abaixo de 0,40 kg/dia) · kg/dia · …".
+const FAIXA_GMD_BASE = g => {
+  if (!Number.isFinite(g)) return '';
+  const corte = CORTES_GMD.find(([lim]) => g < lim);
+  return `${FAIXA_GMD(g)} (${corte ? corte[1] : 'acima de 1,20'})`;
+};
+// A RÉGUA INTEIRA, ESCRITA UMA VEZ SÓ.
+//
+// A palavra do cartão e a COR de todas as barras, listas e fichas saem destes
+// mesmos cortes (FAIXA_GMD e gmdCls). Quem lê "regular" ou vê a barra amarela
+// não tem como conferir nada sem a régua, e ela não cabe dentro do cartão: na
+// tela de iPhone, duas linhas de apoio ali já jogam a lista de animais para
+// fora da tela. Então sai por extenso aqui, no bloco de GMD, que nasce fechado
+// e não custa altura — e é onde as barras com essas cores estão.
+const REGUA_GMD = () => 'A palavra ao lado do GMD e a cor das barras saem da mesma régua, em kg/dia: '
+  + CORTES_GMD.map(([lim, txt]) => `${FAIXA_GMD(lim - 0.01)} ${txt}`).join(', ')
+  + `, ${FAIXA_GMD(1.2)} acima de 1,20.`;
 
 // QUEM ENTROU NA ÚLTIMA PESAGEM — E QUEM FICOU DE FORA.
 //
@@ -2159,10 +2232,24 @@ function renderRebanho() {
   // jejum↔cheio fica de fora, igual ao bloco do GMD do rebanho logo abaixo.
   const gmdsInfo = activeAnimals.map(a => gmdInfo(wOf(a.id)));
   const gmdsMistos = gmdsInfo.filter(x => Number.isFinite(x.gmd) && x.misto).length;
-  // Uma conta só, usada aqui e na comparação com a pesagem passada: duas
-  // cópias da mesma média é como uma delas passa a mentir sem ninguém saber
-  // qual.
-  const avg = gmdMedioDoRebanho(null);
+  // ESTE CARTÃO É A MÉDIA POR ANIMAL — E AGORA ELE DIZ ISSO.
+  //
+  // São duas contas diferentes de propósito, e continuam duas: a média do
+  // ritmo de cada animal (este cartão) e a virada de curral (o Resumo de hoje
+  // e o bloco logo abaixo). O defeito não era existirem duas; era este cartão
+  // não declarar qual é a dele.
+  //
+  // Medido numa fazenda com duas rodadas (18/06 e 19/10, 20 animais nas duas,
+  // seis deles com uma pesagem mais antiga de ganho fraco): Resumo 0,29 e aba
+  // Rebanho 0,27, no mesmo segundo, e o apoio daqui dizia só "fraco · antes
+  // 0,10". O dono leu os dois como o mesmo número e perguntou qual valia. A
+  // explicação da diferença existia, mas numa nota mais abaixo, fora do cartão.
+  //
+  // (Cheguei a unificar os dois num número só. Errado: o cabeçalho da bateria
+  // gmdvarredura já dizia que as duas contas são deliberadas, e unificar
+  // apagava uma medida que o dono usa. Quatro conferidores acusaram.)
+  const qRitmo = ritmoMedioDosAnimais(null);
+  const avg = qRitmo.gmd;
   const lastDates = weighings.filter(w => activeIds.has(w.animalId)).map(w => w.date).sort();
   const weightById = new Map(activeAnimals.map(a => { const ws = wOf(a.id); return [a.id, ws.length ? ws[ws.length - 1].weight : null]; }));
   // OS CARTÕES MOSTRAM O PESO DE HOJE, NÃO O DA ÚLTIMA BALANÇA.
@@ -2184,7 +2271,16 @@ function renderRebanho() {
   const totalArroba = V ? arrobaOf(V.kgHoje) : null;
   // ---- a comparação com a pesagem passada ----
   const cmp = comparativoRebanho();
-  const gmdAntes = cmp ? gmdMedioDoRebanho(cmp.de) : null;
+  // AQUI SAÍA UM "antes" FEITO DE OUTRO REBANHO.
+  //
+  // Era `gmdMedioDoRebanho(cmp.de)`: a mesma média recalculada na data da
+  // rodada anterior. Só que naquela data a maior parte do rebanho ainda tinha
+  // UMA pesagem só, e quem tem uma pesagem não entra na média. Medido na
+  // fazenda das duas rodadas: o cartão dizia "0,27 · antes 0,10", e o 0,10 era
+  // a média de SEIS animais contra os vinte do número ao lado — comparação
+  // entre populações diferentes, apresentada como evolução do mesmo rebanho.
+  // Quem lê conclui que o rebanho quase triplicou de ritmo, e não houve nada.
+  // Sem comparação honesta disponível, melhor nenhuma.
   // Seta só quando há diferença de verdade: "▲ +0 kg" é ruído com cara de
   // notícia. Zero é zero e se escreve como "igual".
   const delta = (v, txt) => {
@@ -2199,9 +2295,8 @@ function renderRebanho() {
     ? Math.max(0, daysBetween(lastDates[lastDates.length - 1], todayISO())) : null;
   $('bov-stats').innerHTML = `
     <div class="stat-card"><div class="stat-value">${n}</div><div class="stat-label">Animais</div></div>
-    <div class="stat-card"><div class="stat-value">${avg != null ? fmtN(avg, 2) : '—'}</div><div class="stat-label">GMD médio</div>${
-      avg != null ? `<div class="stat-delta nota">${FAIXA_GMD(avg)}${
-        gmdAntes != null ? ' · antes ' + fmtN(gmdAntes, 2) : ''}</div>` : ''}</div>
+    <div class="stat-card"><div class="stat-value">${avg != null ? fmtN(avg, 2) : '—'}</div><div class="stat-label">GMD médio por animal</div>${
+      `<div class="stat-delta nota">${avg != null ? FAIXA_GMD(avg) : ''}</div>`}</div>
     <div class="stat-card"><div class="stat-value">${lastDates.length ? fmtBR(lastDates[lastDates.length - 1]) : '—'}</div><div class="stat-label">Últ. pesagem</div>${
       Number.isFinite(diasDaUltima) ? `<div class="stat-delta nota">${
         diasDaUltima === 0 ? 'hoje' : 'há ' + diasDaUltima + ' dia' + (diasDaUltima > 1 ? 's' : '')}</div>` : ''}</div>
@@ -2232,7 +2327,7 @@ function renderRebanho() {
       V.comProprio ? `${V.comProprio} pelo ritmo do próprio animal` : '',
       V.peloRebanho ? `${V.peloRebanho} pelo GMD do rebanho (${
         V.origemRebanho === 'rodada' ? 'virada de curral'
-        : V.origemRebanho === 'animais' ? `média do ritmo de ${V.nRebanho}`
+        : V.origemRebanho === 'animais' ? `média do ritmo recente de ${V.nRebanho}`
         : 'informado'})` : '',
       V.parados ? `${V.parados} parado${V.parados > 1 ? 's' : ''} na balança, sem GMD` : ''
     ].filter(Boolean).join(', ');
@@ -2261,7 +2356,23 @@ function renderRebanho() {
   }
   if (semPeso) ressalvas.push(`${semPeso} ${semPeso > 1 ? 'animais' : 'animal'} sem pesagem `
     + `${semPeso > 1 ? 'não entram' : 'não entra'} no peso médio nem no total do rebanho.`);
-  if (gmdsMistos) ressalvas.push(`GMD médio: ${gmdsMistos} ${gmdsMistos > 1 ? 'animais ficaram' : 'animal ficou'} `
+  // 4. A BASE DO CARTÃO DE GMD NÃO CABE NESTA TELA — E NÃO PODE SER INVENTADO
+  //    ESPAÇO PARA ELA À CUSTA DA LISTA DE ANIMAIS.
+  //
+  // Medido na tela de iPhone (390×844) com a fazenda de 60 animais da bateria
+  // de layout: esta tela começa a 143 px, então o limite de 700 px da bateria é
+  // a dobra exata (143+700 = 843 de 844). Com a base escrita DENTRO do cartão a
+  // primeira linha de animal caía em 860 px — fora da tela, uma rolagem antes
+  // de ver o primeiro boi. Com a base como frase NOVA aqui nesta linha, 848 px:
+  // também fora. O cartão tem 115 px e cabe ~14 letras numa linha só ("kg/dia ·
+  // regular" já quebrava em duas); esta linha estava a 7 px da dobra e uma
+  // linha de texto custa 12.
+  //
+  // Então a base do cartão não ganha frase nova em lugar nenhum: ela entra na
+  // frase que a nota do bloco de GMD JÁ escreve sobre este cartão, logo abaixo
+  // — mesma tela, um toque, e zero pixel. Aqui ficam as bases dos três cartões
+  // de peso, que já estavam escritas, e nada mais.
+  if (gmdsMistos) ressalvas.push(`GMD médio por animal: ${gmdsMistos} ${gmdsMistos > 1 ? 'animais ficaram' : 'animal ficou'} `
     + 'de fora — a primeira e a última pesagem foram em condições diferentes (jejum e cheio).');
   $('bov-gmd-nota').textContent = ressalvas.join(' ');
   $('bov-gmd-nota').hidden = !ressalvas.length;
@@ -2420,9 +2531,26 @@ function renderRebanho() {
       + 'com duas pesagens, inclusive os já vendidos — o ganho deles aconteceu.'
       + (ge.fora || ep.misturados
         ? ` <b>${ge.fora + ep.misturados} comparação(ões) entre jejum e cheio ficaram de fora.</b>` : '')
-      + '<br>O cartão "GMD médio" lá em cima é a média dos animais, um a um; estes aqui '
+      // O nome entre aspas tem de ser o MESMO que está escrito no cartão. Ele
+      // era "GMD médio" quando o rótulo era "GMD médio", e o dono leu os dois
+      // números da tela como a mesma conta assim mesmo — por isso o rótulo
+      // ganhou o "por animal". Nota que cita um nome que a tela não tem é pior
+      // do que nota nenhuma: manda procurar o que não existe.
+      //
+      // E É AQUI QUE A BASE DO CARTÃO É DECLARADA: unidade, método e contagem.
+      // No cartão não cabe (115 px, uma linha) e nesta tela não sobra pixel —
+      // medido, qualquer frase nova joga a lista de animais para fora da tela
+      // do iPhone. Esta frase já falava do cartão; agora ela diz sobre quantos
+      // animais o número foi feito, que é o que o dono pediu para saber.
+      // "a média dos animais, um a um" fica escrito com estas palavras: é como o
+      // dono fala da conta, e é a frase que a bateria do GMD mês a mês cobra
+      // para provar que a tela explica por que o cartão e o bloco discordam.
+      // A base vem depois dos dois pontos, sem substituí-la.
+      + `<br>O cartão "GMD médio por animal" lá em cima é a média dos animais, `
+      + `um a um: ${baseDoRitmoPorAnimal(qRitmo)}; estes aqui `
       + 'são do rebanho, e pesam cada animal pelos dias que ele ficou. Com bichos de '
       + 'tempos diferentes os dois não batem, e é este que corresponde ao quilo que entrou.'
+      + '<br>' + REGUA_GMD()
       + '</p>';
     caixaP.innerHTML = dobravel('gmd-pes',
       cabecaDobra('GMD do rebanho', ge.gmd == null ? '—' : fmtN(ge.gmd, 3),
@@ -2456,7 +2584,13 @@ function renderRebanho() {
       + 'pesagem de janeiro a abril rende para os três meses, não só para abril. '
       + 'O número da direita é quantos animais entraram no mês.'
       + (meses.some(m => m.aberto)
-        ? ' <b>Mês com … ainda não fechou:</b> só a parte já pesada entrou na conta, '
+        // "Mês com … ainda não fechou" — o "…" era o marcador que acompanha o
+        // nome do mês aberto na lista acima, mas lido na frase ele parecia um
+        // pedaço de texto que não chegou: o dono reportou como "aparece 'Mês
+        // com _ ainda não fechou', variável vazia". Não era variável vazia, e
+        // isso não importa: se o texto faz quem lê procurar defeito, o texto é
+        // que está errado. Agora o marcador é nomeado por extenso.
+        ? ' <b>Mês com reticências (…) no nome ainda não fechou:</b> só a parte já pesada entrou na conta, '
           + 'e o número dele vai mudar na próxima pesagem — não é o passado mudando, '
           + 'é o pedaço que faltava chegando.'
         : '')
@@ -2921,8 +3055,13 @@ function renderSimulacao(c) {
     <div class="stat-card"><div class="stat-value">${fmtN(s.arrobasProduzidas, 2)} @</div><div class="stat-label">Arrobas produzidas</div></div>
     <div class="stat-card"><div class="stat-value">${s.investido != null ? fmtRS(s.investido) : '—'}</div><div class="stat-label">Total investido</div></div>
     <div class="stat-card"><div class="stat-value">${s.receita != null ? fmtRS(s.receita) : '—'}</div><div class="stat-label">Receita da venda</div></div>
-    <div class="stat-card"><div class="stat-value">${s.valorKgCompra != null ? fmtRS(s.valorKgCompra) : '—'}</div><div class="stat-label">Kg na compra</div></div>
-    <div class="stat-card"><div class="stat-value">${s.valorKgVenda != null ? fmtRS(s.valorKgVenda) : '—'}</div><div class="stat-label">Kg na venda</div></div>
+    <!-- RÓTULO EM KG SOBRE VALOR EM REAIS.
+         Medido na tela: "R$ 15,24" embaixo de "KG NA COMPRA" e "R$ 13,33"
+         embaixo de "KG NA VENDA". O número é preço do quilo, e o rótulo dizia
+         peso — base declarada errada é pior do que base nenhuma, porque quem
+         confere na calculadora erra junto e sai confiando. -->
+    <div class="stat-card"><div class="stat-value">${s.valorKgCompra != null ? fmtRS(s.valorKgCompra) : '—'}</div><div class="stat-label">R$/kg na compra</div></div>
+    <div class="stat-card"><div class="stat-value">${s.valorKgVenda != null ? fmtRS(s.valorKgVenda) : '—'}</div><div class="stat-label">R$/kg na venda</div></div>
     <div class="stat-card"><div class="stat-value">${s.precoArrobaCompra != null ? fmtRS(s.precoArrobaCompra) : '—'}</div><div class="stat-label">@ paga na compra</div></div>
     <div class="stat-card"><div class="stat-value">${s.custoPeriodo > 0 && s.custoArrobaProduzida != null ? fmtRS(s.custoArrobaProduzida) : '—'}</div><div class="stat-label">@ produzida custa</div></div>
     <div class="stat-card"><div class="stat-value ${s.lucroArrobaProduzida < 0 ? 'neg' : ''}">${s.lucroArrobaProduzida != null ? fmtRS(s.lucroArrobaProduzida) : '—'}</div><div class="stat-label">Lucro por @ produzida</div></div>
@@ -3137,7 +3276,13 @@ function renderAnimalDetail() {
     return `<div class="wt-row" data-weighing="${w.id}">
       <span class="date">${fmtBR(w.date)}</span>
       <span class="weight">${fmtN(w.weight, 1)} kg</span>
-      <span class="flag">${w.jejum ? 'jejum' : ''}</span>
+      <!-- A COLUNA SAÍA VAZIA EM TODA LINHA.
+           Esta fazenda pesa sempre sem jejum, e a célula só escrevia alguma
+           coisa quando era jejum: medido na ficha do brinco 292, cabeçalho
+           "Jejum" com as duas linhas em branco embaixo. Célula vazia não
+           declara base nenhuma, e é justamente a condição que decide se duas
+           pesagens podem ser comparadas — o ⚠ do GMD ao lado depende dela. -->
+      <span class="flag${w.jejum ? '' : ' flag-cheio'}">${w.jejum ? 'jejum' : 'sem jejum'}</span>
       <span class="gmd ${gmdCls(g)}" ${misto ? 'title="comparação entre jejum e cheio"' : ''}>${
         Number.isFinite(g) ? fmtN(g, 3) + (misto ? ' ⚠' : '')
         // Travessão na primeira linha parecia conta que não saiu. Não é: ganho
@@ -3157,6 +3302,14 @@ function renderChart(ws) {
   const W = 320, H = 180, P = 24;
   const t0 = new Date(ws[0].date + 'T12:00').getTime(), t1 = new Date(ws[ws.length - 1].date + 'T12:00').getTime();
   let mn = Math.min(...ws.map(w => w.weight)), mx = Math.max(...ws.map(w => w.weight));
+  // O NÚMERO ESCRITO NO GRÁFICO É UMA PESAGEM, NÃO O TOPO DA ESCALA.
+  //
+  // Medido na ficha do brinco 292 (balança 246 kg em 19/10/26, estimativa 262
+  // kg para hoje): o gráfico escrevia "248 kg" — nem um nem outro. Era o teto
+  // da escala depois dos 8% de folga do desenho, um número que o animal nunca
+  // teve, sozinho no canto e sem rótulo. A folga continua existindo para a
+  // linha não encostar na borda; o que ela não pode mais é virar texto.
+  const maiorPesagem = mx;
   if (mx - mn < 10) { mn -= 5; mx += 5; }
   const pad = (mx - mn) * 0.08; mn -= pad; mx += pad;
   const X = t => t1 === t0 ? W / 2 : P + (t - t0) / (t1 - t0) * (W - 2 * P);
@@ -3165,7 +3318,7 @@ function renderChart(ws) {
   const dots = ws.map(w => `<circle cx="${X(new Date(w.date + 'T12:00').getTime()).toFixed(1)}" cy="${Y(w.weight).toFixed(1)}" r="3" fill="#225437"/>`).join('');
   wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <polyline points="${pts}" fill="none" stroke="#225437" stroke-width="2"/>${dots}
-    <text x="${P}" y="12" font-size="9" fill="#78716c" font-family="monospace">${fmtN(mx, 0)} kg</text>
+    <text x="${P}" y="12" font-size="9" fill="#78716c" font-family="monospace">maior pesagem ${fmtN(maiorPesagem, maiorPesagem % 1 ? 1 : 0)} kg</text>
     <text x="${P}" y="${H - 6}" font-size="9" fill="#78716c" font-family="monospace">${fmtBR(ws[0].date)}</text>
     <text x="${W - P}" y="${H - 6}" font-size="9" fill="#78716c" font-family="monospace" text-anchor="end">${fmtBR(ws[ws.length - 1].date)}</text>
   </svg>`;
@@ -3352,6 +3505,24 @@ const rotuloParcela = t => ehCarne(t) ? ` ${t.parcela}/${t.parcelas}` : '';
 const marcaAnexo = t => anexosDe(t).length
   ? `<span class="ap-nf" title="${anexosDe(t).length} nota(s) anexada(s)">📎</span>` : '';
 const DICA_ABRIR = '<p class="ap-dica mono">Toque na conta para ver a nota fiscal e a descrição.</p>';
+// ESTE TOTAL JÁ ESTÁ — OU AINDA NÃO ESTÁ — NO SALDO LOGO ACIMA.
+//
+// Medido em Bovinos, por competência: "Saldo do período −R$ 143.982,29 ·
+// Saídas R$ 143.982,29" e, embaixo, "A pagar R$ 135.943,95". Os 135.943,95
+// estão DENTRO dos 143.982,29 — e nada na tela dizia isso. Quem soma saldo com
+// "a pagar" para saber o quanto deve conta a mesma dívida duas vezes: R$
+// 135.943,95 de buraco inventado numa tela só.
+//
+// A resposta muda com o regime, e por isso ela é escrita a partir dele em vez
+// de ser uma frase fixa: no caixa a conta em aberto ainda NÃO entrou no saldo,
+// e dizer "já somado" ali seria trocar um erro por outro.
+const DICA_SALDO = regime => '<p class="ap-base mono">'
+  + (regime === 'caixa'
+    ? 'Ainda fora do saldo acima: no caixa a conta só entra quando é paga.'
+    : regime === 'vencimento'
+    ? 'Já somado — no saldo do mês em que cada uma vence.'
+    : 'Já somado no saldo acima, pela data do lançamento: não some os dois.')
+  + '</p>';
 // Três conceitos, e a diferença entre eles importa.
 // pendente  = tem vencimento e ainda não foi liquidado, nos DOIS sentidos.
 //             É o que o regime de caixa precisa saber: dinheiro que ainda não
@@ -3402,7 +3573,7 @@ function renderAReceber(book, el) {
         <span class="ap-valor ar-valor">${fmtRS(t.amount)}</span>
         <button type="button" class="ap-pagar ar-receber" data-pagar="${t.id}" data-livro="${book}">Recebi</button>
       </div>`;
-    }).join('') + DICA_ABRIR);
+    }).join('') + DICA_SALDO(regimeAtual()) + DICA_ABRIR);
 }
 function renderAPagar(book) {
   const el = $(book === 'av' ? 'av-apagar' : 'bfin-apagar');
@@ -3435,7 +3606,7 @@ function renderAPagar(book) {
         <span class="ap-valor">${fmtRS(t.amount)}</span>
         <button type="button" class="ap-pagar" data-pagar="${t.id}" data-livro="${book}">Pagar</button>
       </div>`;
-    }).join('')}${DICA_ABRIR}`);
+    }).join('')}${DICA_SALDO(regimeAtual())}${DICA_ABRIR}`);
 }
 // O lembrete fica no topo do app, visível de qualquer aba: quem abre o
 // aplicativo para pesar não vai procurar por uma conta no Financeiro.
@@ -3721,7 +3892,15 @@ function renderHome() {
     + cartao(arrobasHoje != null ? fmtN(arrobasHoje, 0) + ' @' : '—', 'Peso estimado',
       // Sem preço informado não há valor: dizer R$ 0 seria afirmar que o
       // rebanho não vale nada.
-      valorHoje != null ? fmtRSgrande(valorHoje) : 'informe o preço da @ em Custos')
+      // A ARROBA DAQUI É DE CARCAÇA, E O CARTÃO PASSA A DIZER ISSO.
+      //
+      // Mostrava "183 @" com o dinheiro embaixo e nada sobre rendimento. A aba
+      // Rebanho e a ficha do animal declaram ("rend. 50%"); este cartão, que é
+      // a primeira tela que abre, não declarava. Quem lê "183 @" e multiplica
+      // pelo preço da arroba acerta; quem entende 183 arrobas de boi vivo erra
+      // o dobro — e a tela não dava como saber qual dos dois é.
+      `@ de carcaça a ${fmtN(settings.yield, 0)}%`
+      + (valorHoje != null ? ' · ' + fmtRSgrande(valorHoje) : ' · informe o preço da @ em Custos'))
     // O APOIO DIZ QUAL DAS DUAS MEDIDAS SAIU, não só a data da balança.
     //
     // Mostrava "—" como valor e "kg/dia · 09/11/26" embaixo: um traço dizendo
@@ -3748,8 +3927,25 @@ function renderHome() {
     return daysBetween(ws[ws.length - 1].date, todayISO()) > PARADO;
   });
   if (parados.length) {
-    const maisVelha = parados.map(a => wOf(a.id).pop().date).sort()[0];
-    avisos.unshift(`${parados.length} animal(is) sem pesar desde ${fmtBR(maisVelha)}`);
+    // A FRASE DIZIA UMA DATA QUE NÃO VALIA PARA QUASE NINGUÉM.
+    //
+    // Era "N animal(is) sem pesar desde <a mais antiga de todas>". Medido numa
+    // fazenda com 19 parados: a tela escrevia "19 animal(is) sem pesar desde
+    // 13/08/26" com o cartão ao lado dizendo "Últ. pesagem 19/10/26 · há 62
+    // dias" — e 17 dos 19 tinham subido na balança em 19/10. A data era a do
+    // animal MAIS atrasado, apresentada como se fosse a de todos: o aviso
+    // mandava pesar de novo quem já havia sido pesado, e brigava com o cartão
+    // do lado na mesma tela.
+    //
+    // Agora a frase diz as duas coisas que são verdade: quantos passaram do
+    // prazo, e quem é o mais atrasado deles.
+    const datas = parados.map(a => wOf(a.id).pop().date).sort();
+    const maisVelha = datas[0], maisNova = datas[datas.length - 1];
+    avisos.unshift(`${parados.length} animal(is) sem pesar há mais de ${PARADO} dias`
+      // Quando todos pararam no mesmo dia, "o mais atrasado" soa como se
+      // houvesse um pior que os outros — e não há.
+      + (maisVelha === maisNova ? ` · todos desde ${fmtBR(maisVelha)}`
+        : ` · o mais atrasado desde ${fmtBR(maisVelha)}`));
   }
   const semPesar = ativos.filter(a => !wOf(a.id).length).length;
   if (semPesar) avisos.push(`${semPesar} animal(is) nunca pesado(s)`);
@@ -3846,9 +4042,15 @@ function renderFazenda() {
   $('fz-balance').innerHTML = `
     <div class="bc-label">Fazenda inteira · saldo do período${sufixoRegime(regime)}${rotuloBusca(termo, R.n)}</div>
     <div class="bc-value ${bal < 0 ? 'negative' : 'positive'}">${fmtRS(bal)}</div>
+    <!-- UM NOME POR CONCEITO.
+         Aqui estava "Receitas/Custos" e nas abas de Bovinos e Aviários,
+         "Entradas/Saídas" — o mesmo par de números com dois nomes, nas telas
+         que o dono compara uma com a outra. Pior: logo abaixo desta linha vem
+         o bloco por natureza, que usa "Receita · Custeio · Investimento" de
+         verdade. "Receitas" aqui disputava significado com "Receita" ali. -->
     <div class="bc-split">
-      <div><div class="lbl">Receitas</div><div class="val in">${fmtRS(inn)}</div></div>
-      <div><div class="lbl">Custos</div><div class="val out">${fmtRS(out)}</div></div>
+      <div><div class="lbl">Entradas</div><div class="val in">${fmtRS(inn)}</div></div>
+      <div><div class="lbl">Saídas</div><div class="val out">${fmtRS(out)}</div></div>
     </div>`;
 
   // Cada atividade com o seu resultado, lado a lado.
@@ -3902,7 +4104,7 @@ function renderFazenda() {
             <span class="ap-valor ar-valor">${fmtRS(t.amount)}</span>
             <button type="button" class="ap-pagar ar-receber" data-pagar="${t.id}" data-livro="${book}">Recebi</button>
           </div>`;
-        }).join('') + DICA_ABRIR);
+        }).join('') + DICA_SALDO(regime) + DICA_ABRIR);
     }
   }
   // Contas a pagar dos dois livros juntas: a fazenda paga de um bolso só.
@@ -3935,7 +4137,7 @@ function renderFazenda() {
           <span class="ap-valor">${fmtRS(t.amount)}</span>
           <button type="button" class="ap-pagar" data-pagar="${t.id}" data-livro="${book}">Pagar</button>
         </div>`;
-      }).join('')}${DICA_ABRIR}`);
+      }).join('')}${DICA_SALDO(regime)}${DICA_ABRIR}`);
   }
 
   // Categorias dos dois livros somadas, com o resto sempre declarado.
@@ -5408,6 +5610,19 @@ function sincronizarRebmov() {
   $('rm-ajuda').textContent = AJUDA[tipo] || '';
   mostrarValorCompra();
 }
+// POR QUE O VALOR FOI RECUSADO — E NÃO SEMPRE A MESMA FRASE.
+//
+// Os dois campos de dinheiro respondiam "Não entendi este valor — escreva os
+// centavos com vírgula" para qualquer coisa que não fosse positiva. Medido:
+// digitar −500 dava essa mensagem, e o aplicativo tinha entendido o valor
+// perfeitamente — ele estava era recusando o sinal, sem dizer. A pessoa troca
+// a vírgula, troca o ponto, apaga e digita de novo, e o aviso não muda, porque
+// o que incomoda ele nem menciona. Mora numa função só porque são dois campos
+// com a mesma regra, e duas cópias de uma frase é como uma delas fica velha.
+const recadoDoValor = (v, ondeEstaOSentido) => !Number.isFinite(v)
+  ? 'Não entendi este valor — escreva os centavos com vírgula (ex: 1.250,50)'
+  : v < 0 ? `Valor negativo não entra — o sinal vem ${ondeEstaOSentido}`
+  : 'O valor não pode ser zero';
 function mostrarValorCompra() {
   const el = $('rm-valor-lido'); if (!el) return;
   const bruto = $('rm-valor').value.trim();
@@ -5417,7 +5632,7 @@ function mostrarValorCompra() {
   el.hidden = !bruto;
   el.textContent = !bruto ? ''
     : vale ? '= ' + fmtRS(v) + (n > 0 ? ` · ${fmtRS(v / n)} por cabeça` : '')
-    : 'Não entendi este valor — escreva os centavos com vírgula (ex: 1.250,50)';
+    : recadoDoValor(v, 'do tipo do movimento (compra entra, venda sai)');
   el.classList.toggle('valor-erro', !!bruto && !vale);
 }
 function openRebmov(m) {
@@ -5706,7 +5921,7 @@ function mostrarValorLido() {
   el.hidden = !bruto;
   el.textContent = !bruto ? ''
     : vale ? '= ' + fmtRS(v)
-    : 'Não entendi este valor — escreva os centavos com vírgula (ex: 1.250,50)';
+    : recadoDoValor(v, 'da escolha entre Entrada e Saída, logo acima');
   el.classList.toggle('valor-erro', !!bruto && !vale);
 }
 ['m-prazo', 'm-postfin', 't-prazo', 't-pago'].forEach(id => $(id).addEventListener('change', syncPrazoUI));
@@ -6082,7 +6297,25 @@ $('wm-save').addEventListener('click', () => {
   const ident = $('wm-ident').value.trim();
   const peso = parseNum($('wm-peso').value);
   const date = $('wm-date').value;
-  if (!ident || !Number.isFinite(peso) || peso <= 0 || !date) { toast('Preencha brinco e peso'); return; }
+  // A MENSAGEM TEM DE DIZER O QUE ESTÁ ERRADO.
+  //
+  // Era um aviso só para quatro causas diferentes. Medido no curral: digitar
+  // −5 no peso respondia "Preencha brinco e peso" com o brinco E o peso
+  // preenchidos. Quem está com o boi na balança lê isso, confere que os dois
+  // campos estão escritos e conclui que o aplicativo travou — quando o que ele
+  // recusou foi o sinal de menos, que ninguém falou. (A pesagem não era
+  // gravada: conferi, zero pesagem negativa no banco. O defeito era a causa
+  // declarada, não o dado.)
+  if (!ident) { toast('Falta o brinco'); $('wm-ident').focus(); return; }
+  if (!date) { toast('Falta a data da pesagem'); return; }
+  if (!Number.isFinite(peso)) {
+    toast('Não entendi o peso — escreva só números, com vírgula nos gramas');
+    $('wm-peso').select(); $('wm-peso').focus(); return;
+  }
+  if (peso <= 0) {
+    toast(peso < 0 ? 'Peso negativo não existe — tire o sinal de menos' : 'O peso não pode ser zero');
+    $('wm-peso').select(); $('wm-peso').focus(); return;
+  }
 
   // Confere a plausibilidade ANTES de gravar: com o animal ainda na balança dá
   // para corrigir; depois, o número errado já contaminou o histórico.
@@ -6469,7 +6702,20 @@ const ORIGEM = { stock: 'compra de estoque', animal: 'venda de animal', rebanho:
 // pago_em e não só "sim": contabilidade em regime de caixa precisa da data em
 // que o dinheiro SAIU, não da data em que a conta venceu. E a coluna da nota
 // fiscal é o que liga o lançamento ao documento na hora da declaração.
-const COLS_FIN = 'data_iso;data;atividade;tipo;valor;valor_numero;saldo_acumulado;'
+// O SALDO ACUMULADO SAI NAS DUAS GRAFIAS, como o valor ao lado dele.
+//
+// Saía só com ponto decimal (49453.64). O relatório manda conferir justamente
+// esta coluna — "o saldo é o saldo_acumulado da última linha do arquivo de
+// lançamentos" — e, num Excel configurado em português, 49453.64 não é número:
+// o ponto é separador de milhar e dois dígitos depois dele não formam grupo, a
+// célula vira TEXTO e a coluna não soma. A única coluna que existe para o dono
+// conferir se o arquivo veio inteiro era a que ele não conseguia ler.
+//
+// Medido no arquivo exportado: valor saía "0,01" e saldo_acumulado "49453.64",
+// duas convenções na mesma linha. Agora é o mesmo par de valor — a de casa
+// primeiro, a da máquina ao lado.
+const COLS_FIN = 'data_iso;data;atividade;tipo;valor;valor_numero;'
+  + 'saldo_acumulado;saldo_acumulado_numero;'
   + 'categoria;classificacao;parcela;vencimento;venc_iso;pago;pago_em;'
   + 'nota_fiscal;origem;descricao;id';
 // Número para planilha estrangeira: ponto decimal, sem separador de milhar.
@@ -6478,7 +6724,8 @@ const linhaFin = (t, nome, saldoCent) => {
   const cat = t.category || '';
   return [
     soData(t.date), fmtBRfull(t.date), csv(nome || ''), t.type === 'entrada' ? 'entrada' : 'saida',
-    fmtN(t.amount, 2), numPlano(t.amount), numPlano(saldoCent / 100),
+    fmtN(t.amount, 2), numPlano(t.amount),
+    fmtN(saldoCent / 100, 2), numPlano(saldoCent / 100),
     csv(cat), classOf(cat, t.type),
     ehCarne(t) ? `${t.parcela}/${t.parcelas}` : '',
     fmtBRfull(t.venc), soData(t.venc),
@@ -6784,7 +7031,8 @@ function exportRelatorio(qual) {
     info('Rebanho', 'Arrobas no rebanho', pesos.length ? fmtN(arrobasDe(kgTotal, settings.yield), 1) + ' @' : '—',
       `rendimento de carcaça ${fmtN(settings.yield, 0)}% · ${naBalanca}`);
     info('Rebanho', 'Peso médio', pesos.length ? fmtN(kgTotal / pesos.length, 0) + ' kg' : '—', naBalanca);
-    // A MESMA média do cartão "GMD médio" da aba Rebanho, pela mesma função.
+    // A MESMA média do cartão "GMD médio por animal" da aba Rebanho, pela mesma
+    // função — e com o MESMO nome, para o contador achar o número na tela.
     //
     // Aqui havia a TERCEIRA cópia escrita à mão de "o GMD do rebanho": o
     // Resumo de hoje usava a virada de pesagem, o cartão usava a média dos
@@ -6792,7 +7040,7 @@ function exportRelatorio(qual) {
     // Três contas para um número só é como uma delas passa a mentir sem
     // ninguém descobrir qual — e o contador recebia a que ninguém conferia.
     const rGmd = ritmoMedioDosAnimais(null);
-    info('Rebanho', 'GMD médio', rGmd.gmd != null ? fmtN(rGmd.gmd, 3) + ' kg/dia' : '—',
+    info('Rebanho', 'GMD médio por animal', rGmd.gmd != null ? fmtN(rGmd.gmd, 3) + ' kg/dia' : '—',
       `${rGmd.n} animal(is) com duas pesagens na mesma condição · média do ritmo de cada um`);
 
     items.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR')).forEach(it => {
@@ -7550,9 +7798,17 @@ $('menu-exp-estoque').addEventListener('click', () => {
         if (Number.isFinite(m.qty)) saldo += m.type === 'entrada' ? m.qty : -m.qty;
         const total = m.type === 'entrada' && Number.isFinite(m.unitCost) && Number.isFinite(m.qty)
           ? m.qty * m.unitCost : null;
+        // O CUSTO UNITÁRIO SAI COM AS CASAS QUE ELE TEM, e não arredondado em
+        // duas. Saía com fmtN(.., 2) enquanto o total era calculado com o
+        // valor cheio: medido no arquivo, uma entrada de 1.000 kg a R$ 2,3456
+        // saía como custo_unitario 2,35, quantidade 1000 e total 2.345,60 —
+        // 1000 x 2,35 dá 2.350,00 na calculadora, R$ 4,40 de diferença numa
+        // linha do arquivo do contador. Custo rateado de nota de ração tem mais
+        // de duas casas com frequência, e a coluna que declara a base da conta
+        // não pode mostrar um número que não reproduz o total ao lado dela.
         rows.push([
           ...doItem(it), fmtBRfull(m.date), m.type === 'entrada' ? 'entrada' : 'saida',
-          numCsv(m.qty), Number.isFinite(m.unitCost) ? fmtN(m.unitCost, 2) : '',
+          numCsv(m.qty), numCsv(m.unitCost),
           total != null ? fmtN(total, 2) : '', numCsv(saldo),
           csv(m.notes)
         ].join(';'));

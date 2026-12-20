@@ -424,7 +424,11 @@ export default async function () {
     prev.comProprio === 3 && prev.peloRebanho === 2 && prev.parados === 0,
     `${prev.comProprio} próprio · ${prev.peloRebanho} rebanho · ${prev.parados} parados`);
   t.conferir('e o bloco declara qual medida do rebanho carregou esses dois',
-    prev.origemRebanho === 'animais' && /m[eé]dia do ritmo de 3/.test(prev.nota)
+    // "ritmo RECENTE", e não "ritmo", de propósito: a reserva mede o ganho do
+    // último intervalo de cada animal, não o da vida inteira — que é a conta do
+    // cartão "GMD médio por animal". As duas se chamavam "média do ritmo de N",
+    // e duas contas com o mesmo nome é como uma delas passa a mentir.
+    prev.origemRebanho === 'animais' && /m[eé]dia do ritmo recente de 3/.test(prev.nota)
       && prev.gmdDeclarado != null,
     `origem ${prev.origemRebanho} · declarado ${prev.gmdDeclarado} · ${prev.nota.slice(0, 160)}`);
   t.conferir('e a tela escreve essa contagem',

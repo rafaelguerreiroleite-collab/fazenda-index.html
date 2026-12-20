@@ -157,8 +157,14 @@ export default async function () {
     // O cartão é achado pelo RÓTULO em textContent, nunca por innerText: o
     // innerText vem com o text-transform aplicado, em maiúsculas, e procurar
     // "GMD médio" nele não acha nada.
+    //
+    // Casa pelo COMEÇO do rótulo, não pela igualdade: o cartão virou "GMD médio
+    // por animal" para não ser confundido com o "GMD do rebanho" do Resumo, e a
+    // igualdade fez este bloco devolver "(cartão não encontrado)" nas quatro
+    // faixas de uma vez. O que está sendo conferido aqui é a FAIXA escrita em
+    // palavra, não o rótulo — quem confere o rótulo é o pente inteiro.
     const cardDe = rot => [].slice.call(document.querySelectorAll('#bov-stats .stat-card'))
-      .filter(c => ((c.querySelector('.stat-label') || {}).textContent || '') === rot)[0];
+      .filter(c => ((c.querySelector('.stat-label') || {}).textContent || '').indexOf(rot) === 0)[0];
     const ver = gmd => {
       animals = [{ id: 'x', ident: '1', cat: 'Novilha' }];
       weighings = [
@@ -177,7 +183,7 @@ export default async function () {
   t.conferir('1,20 é ótimo', /ótimo/.test(faixas.otimo), faixas.otimo);
   const dias = await pagina.evaluate(() => {
     const cardDe = rot => [].slice.call(document.querySelectorAll('#bov-stats .stat-card'))
-      .filter(c => ((c.querySelector('.stat-label') || {}).textContent || '') === rot)[0];
+      .filter(c => ((c.querySelector('.stat-label') || {}).textContent || '').indexOf(rot) === 0)[0];
     const ler = quando => {
       weighings[0].date = quando; recomputarLivros(); render();
       const c = cardDe('Últ. pesagem');

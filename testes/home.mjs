@@ -84,19 +84,28 @@ export default async function () {
       arrobas: vr ? (vr.temProjecao ? vr.arrobasHoje : vr.arrobas) : null,
       valor: vr ? (vr.temProjecao ? vr.valorHoje : vr.valor) : null,
       gmdRebanho: gmdMedidoDoRebanho(),
-      // O MESMO número, lido da OUTRA tela. Conferir contra a função é
-      // conferir o código contra ele mesmo: a conferência antiga comparava o
-      // cartão com gmdMedidoDoRebanho() e passava verde enquanto a aba
-      // Rebanho mostrava 0,75 kg/dia e o Resumo de hoje mostrava "—" para o
-      // mesmo rebanho no mesmo segundo. Quem pega isso é ler as duas telas.
-      noRebanhoTab: (() => {
+      // CADA NÚMERO COMO A TELA O ESCREVE, para comparar texto com texto: o
+      // cartão mostra duas casas, e comparar com o número cru deixaria passar
+      // diferença na terceira casa — ou acusaria arredondamento como defeito.
+      gmdRebanhoNaTela: gmdMedidoDoRebanho() != null ? fmtN(gmdMedidoDoRebanho(), 2) : '—',
+      porAnimalNaTela: ritmoMedioDosAnimais(null).gmd != null
+        ? fmtN(ritmoMedioDosAnimais(null).gmd, 2) : '—',
+      // A OUTRA tela, lida de verdade. Conferir contra a função é conferir o
+      // código contra ele mesmo: a conferência antiga comparava o cartão com
+      // gmdMedidoDoRebanho() e passava verde enquanto a aba Rebanho mostrava
+      // 0,75 kg/dia e o Resumo de hoje mostrava "—" para o mesmo rebanho no
+      // mesmo segundo. Quem pega isso é ler as duas telas — e o rótulo junto,
+      // porque dois números diferentes com o mesmo nome é o defeito que o dono
+      // relatou ("qual dos dois vale?").
+      ...(() => {
         const antes = [tab, seg];
         tab = 'bovinos'; seg = 'rebanho'; render();
         const c2 = [...document.querySelectorAll('#bov-stats .stat-card')]
           .find(x => /GMD/i.test(x.querySelector('.stat-label').textContent));
-        const v = c2 ? c2.querySelector('.stat-value').textContent.trim() : null;
+        const r = { noRebanhoTab: c2 ? c2.querySelector('.stat-value').textContent.trim() : null,
+          rotuloNoRebanhoTab: c2 ? c2.querySelector('.stat-label').textContent.trim() : '' };
         tab = antes[0]; seg = antes[1]; render();
-        return v;
+        return r;
       })()
     };
   })()`);
@@ -106,13 +115,37 @@ export default async function () {
   t.conferir('o peso estimado é o mesmo que o bloco "Quanto vale o rebanho"',
     Math.abs(numero(confere.cartoes['Peso estimado'].valor) - confere.arrobas) < 1,
     `${confere.cartoes['Peso estimado'].valor} vs ${confere.arrobas.toFixed(1)} @`);
+  // O valor sai do pedaço em REAIS do apoio, não do primeiro número que
+  // aparecer nele: o apoio passou a declarar antes o rendimento de carcaça
+  // ("@ de carcaça a 50% · R$ 50.280"), e ler o primeiro número devolvia 50.
+  // O cartão ganhou a base declarada porque "183 @" sem rendimento ao lado é
+  // número que o dono não tem como conferir — mas base declarada só serve se
+  // quem confere souber qual número é qual.
+  const reaisDoApoio = txt => numero((String(txt).match(/R\$[\s\u00a0]*([\d.,]+)/) || [])[1] || '');
   t.conferir('e o valor em reais também',
-    Math.abs(numero(confere.cartoes['Peso estimado'].apoio) - confere.valor) < 2,
+    Math.abs(reaisDoApoio(confere.cartoes['Peso estimado'].apoio) - confere.valor) < 2,
     `${confere.cartoes['Peso estimado'].apoio} vs ${confere.valor.toFixed(0)}`);
+  // AS DUAS TELAS MOSTRAM MEDIDAS DIFERENTES, E É DE PROPÓSITO.
+  //
+  // Aqui se exigia que o cartão do Resumo e o da aba Rebanho dissessem o MESMO
+  // número. Passava verde — nesta fazenda as duas contas dão 0,52 — e a regra
+  // estava errada: o Resumo mostra a virada de curral e a aba mostra a média do
+  // ritmo de cada animal, que são contas diferentes desde antes desta bateria
+  // (está escrito no cabeçalho de gmdvarredura). A "correção" que a igualdade
+  // pedia era apagar uma das duas.
+  //
+  // O que vale cobrar é que cada tela reproduza a SUA conta e que os dois
+  // números não tenham o mesmo nome.
   const cGmd = confere.cartoes['GMD do rebanho'];
-  t.conferir('o Resumo de hoje e a aba Rebanho mostram o MESMO GMD',
-    !!cGmd && cGmd.valor === confere.noRebanhoTab,
-    `Resumo ${cGmd ? cGmd.valor : 'sem cartão'} vs Rebanho ${confere.noRebanhoTab}`);
+  t.conferir('o Resumo mostra a virada de curral, que é a conta que ele declara',
+    !!cGmd && cGmd.valor === confere.gmdRebanhoNaTela,
+    `Resumo ${cGmd ? cGmd.valor : 'sem cartão'} vs gmdDoRebanho ${confere.gmdRebanhoNaTela}`);
+  t.conferir('a aba Rebanho mostra a média por animal, que é a conta dela',
+    confere.noRebanhoTab === confere.porAnimalNaTela,
+    `aba ${confere.noRebanhoTab} vs média por animal ${confere.porAnimalNaTela}`);
+  t.conferir('e os dois números não têm o mesmo nome na tela',
+    confere.rotuloNoRebanhoTab.toLowerCase() !== 'gmd do rebanho',
+    `Resumo "GMD do rebanho" · aba "${confere.rotuloNoRebanhoTab}"`);
   t.conferir('e o cartão declara de qual medida esse GMD saiu',
     !!cGmd && /virada de pesagem|m[eé]dia do ritmo|faltam duas pesagens/.test(cGmd.apoio),
     cGmd ? cGmd.apoio : 'sem cartão');

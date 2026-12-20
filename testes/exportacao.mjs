@@ -257,7 +257,7 @@ export default async function () {
       corpo.map(l => col(l, 'valor_numero')).join(' + '));
     // O saldo acumulado é o que permite CONFERIR que o arquivo veio inteiro:
     // o último tem de ser o saldo da fazenda. Faltando linha, não fecha.
-    const saldos = corpo.map(l => Math.round(parseFloat(col(l, 'saldo_acumulado')) * 100));
+    const saldos = corpo.map(l => Math.round(parseFloat(col(l, 'saldo_acumulado_numero')) * 100));
     const esperado = corpo.reduce((s2, l) => s2
       + (col(l, 'tipo') === 'entrada' ? 1 : -1) * Math.round(parseFloat(col(l, 'valor_numero')) * 100), 0);
     t.conferir('o saldo acumulado da última linha é o saldo da fazenda',

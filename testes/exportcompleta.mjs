@@ -142,7 +142,7 @@ export default async function () {
   t.conferir('o valor em português e o valor para planilha dizem o mesmo número',
     valorErrado.length === 0, valorErrado.map(l => col(l, 'id')).join(' · '));
   // O saldo acumulado é o conferidor embutido: se faltar linha, ele não fecha.
-  const saldoFinal = cent(col(linhas[linhas.length - 1], 'saldo_acumulado'));
+  const saldoFinal = cent(col(linhas[linhas.length - 1], 'saldo_acumulado_numero'));
   const saldoBase = await pagina.evaluate(() =>
     LIVROS.flatMap(b => arrLivro(b)).reduce((a, x) =>
       a + (x.type === 'entrada' ? 1 : -1) * Math.round(x.amount * 100), 0));
@@ -151,7 +151,7 @@ export default async function () {
   let correndo = 0;
   const saldoTorto = linhas.filter(l => {
     correndo += (col(l, 'tipo') === 'entrada' ? 1 : -1) * cent(col(l, 'valor_numero'));
-    return cent(col(l, 'saldo_acumulado')) !== correndo;
+    return cent(col(l, 'saldo_acumulado_numero')) !== correndo;
   });
   t.conferir('e ele fecha linha por linha, do começo ao fim',
     saldoTorto.length === 0, saldoTorto.map(l => col(l, 'id')).join(' · '));
@@ -182,7 +182,7 @@ export default async function () {
     !/NaN|undefined|null/.test(tudo.corpo), (tudo.corpo.match(/.{0,40}(NaN|undefined|null).{0,20}/) || [''])[0]);
 
   t.secao('as colunas que o contador precisa');
-  ['data_iso', 'data', 'atividade', 'tipo', 'valor', 'valor_numero', 'saldo_acumulado',
+  ['data_iso', 'data', 'atividade', 'tipo', 'valor', 'valor_numero', 'saldo_acumulado', 'saldo_acumulado_numero',
    'categoria', 'classificacao', 'parcela', 'vencimento', 'venc_iso', 'pago', 'pago_em',
    'nota_fiscal', 'origem', 'descricao', 'id'].forEach(c => {
     t.conferir(`coluna "${c}"`, cab.includes(c), cab.join(';'));
