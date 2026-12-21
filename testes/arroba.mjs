@@ -106,6 +106,44 @@ export default async function () {
   t.conferir('cada animal vendido mostra o preço por arroba dele',
     /R\$ 300,00\/@/.test(r.lista) && /R\$ 360,00\/@/.test(r.lista), r.lista.slice(0, 200));
 
+  // ---------- o kg da linha: peso da venda ou balança velha? ----------
+  //
+  // MEDIDO: 101 vendido com 480 kg informados e 102 vendido SEM peso, com uma
+  // pesagem de 15/07 — a venda dos dois foi em 20/10. A lista mostrava "480 kg"
+  // e "390 kg" lado a lado, mesma coluna, mesmo tamanho, nada distinguindo.
+  // Quem lê conclui que o 102 saiu 90 kg mais leve; o peso de venda dele é
+  // desconhecido e os 390 são de 97 dias antes. A ficha do animal já declarava
+  // a base ("Peso medido na balança de ..."); a lista era a única tela que
+  // mostrava o número sem dizer de onde ele veio.
+  t.secao('o peso na linha da venda diz de onde veio');
+  const pesos = await pagina.evaluate(() => {
+    animals = [
+      { id: 'p1', ident: '101', cat: 'Boi', sold: true, soldDate: '2026-10-20',
+        soldWeight: 480, soldPrice: 6000 },
+      { id: 'p2', ident: '102', cat: 'Boi', sold: true, soldDate: '2026-10-20', soldPrice: 6000 },
+      { id: 'p3', ident: '103', cat: 'Boi', sold: true, soldDate: '2026-10-20', soldPrice: 6000 }
+    ];
+    weighings = [{ id: 'pw1', animalId: 'p2', date: '2026-07-15', weight: 390, jejum: false }];
+    bovT = []; avT = []; gerT = []; items = []; moves = []; rebmov = [];
+    settings.yield = 50;
+    recomputarLivros(); tab = 'bovinos'; seg = 'vendidas'; detailAnimal = null; render();
+    const linha = brinco => {
+      const el = Array.from(document.querySelectorAll('#vendidas-list .list-item'))
+        .find(e => new RegExp('^' + brinco + '$', 'm').test(e.innerText));
+      return el ? el.innerText.replace(/\n/g, ' | ') : '';
+    };
+    return { l101: linha('101'), l102: linha('102'), l103: linha('103') };
+  });
+  t.conferir('peso informado na venda não ganha ressalva nenhuma',
+    /480 kg/.test(pesos.l101) && !/balança/.test(pesos.l101), pesos.l101);
+  t.conferir('mas peso vindo de pesagem antiga é declarado, com a data',
+    /390 kg/.test(pesos.l102) && /balança de 15\/07\/26/.test(pesos.l102), pesos.l102);
+  t.conferir('e a linha diz que aquele peso NÃO é o da venda',
+    /não da venda/.test(pesos.l102), pesos.l102);
+  // Zero é afirmação: sem peso nenhum o lugar fica com travessão.
+  t.conferir('sem peso nenhum, travessão — e nenhuma data inventada',
+    /—/.test(pesos.l103) && !/kg/.test(pesos.l103) && !/balança/.test(pesos.l103), pesos.l103);
+
   t.secao('ao lado do custo, a margem');
   t.conferir('o custo da arroba continua sendo calculado',
     /R\$ 183,29/.test(r.custo), r.custo);

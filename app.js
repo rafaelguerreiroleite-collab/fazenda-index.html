@@ -2825,6 +2825,140 @@ function precoArrobaVenda(lista, rendForcado) {
     arrobas, total, porArroba: arrobas > 0 ? total / arrobas : null
   };
 }
+// ===== A VENDA E O LANÇAMENTO DELA SÃO DOIS REGISTROS, E PODEM DISCORDAR =====
+// MEDIDO NO APLICATIVO RODANDO, nos dois sentidos:
+//
+// 1. Apagando no Financeiro o lançamento que a venda gerou, o animal fica
+//    `sold: true, soldPrice: 6000, linkTrans: null` e as telas passam a
+//    discordar em silêncio: Vendidas "R$ 6.000,00 TOTAL RECEBIDO", Financeiro
+//    "R$ 0,00 ENTRADAS", Fazenda "R$ 0,00" — no mesmo segundo, três telas, dois
+//    números, nada explicando. Com dez vendas de R$ 6.000 e três lançamentos
+//    apagados: Vendidas R$ 60.000,00 com a nota "10 venda(s) na conta" e
+//    Financeiro R$ 42.000,00. R$ 18.000,00 de diferença não declarada — e é o
+//    42.000 que vai para o contador.
+// 2. Editando à mão o valor do lançamento para R$ 9.000 (o aplicativo avisa
+//    "prefira editar pelo cadastro do animal", mas deixa): Vendidas
+//    "R$ 6.000,00", Financeiro "R$ 9.000,00", nota ainda "1 venda(s) na conta".
+//
+// O vínculo solto NÃO quer dizer que o dinheiro está faltando no Financeiro:
+// quem responde "já está lançado" ao aviso de duplicidade fica sem vínculo de
+// PROPÓSITO (`a.linkTrans = null` logo acima), com o lançamento digitado à mão
+// no lugar. Por isso a tela não afirma que falta dinheiro — isso o aplicativo
+// não tem como saber, e afirmar o que não se sabe é o erro do nível acima.
+// Ela afirma o que sabe: que não há lançamento PRÓPRIO, e manda conferir.
+//
+// Estado do lançamento de UMA venda. A conciliação do total, a linha da lista,
+// o relatório e o arquivo do contador chamam esta mesma função: quatro leituras
+// do mesmo vínculo escritas à mão é como uma delas passa a discordar das outras
+// dentro da mesma tela.
+function lancamentoDaVenda(a) {
+  if (!a || !vendidoDeVerdade(a) || !(Number.isFinite(a.soldPrice) && a.soldPrice > 0)) return null;
+  const t = a.linkTrans ? bovT.find(x => x.id === a.linkTrans) : null;
+  if (!t) return { t: null, estado: 'sem' };
+  const valor = Number.isFinite(t.amount) ? t.amount : 0;
+  // Meio centavo de folga: o valor sai do MESMO campo nos dois lados, mas
+  // comparar dinheiro com !== transforma farelo de arredondamento em
+  // divergência inventada — e alarme que toca sozinho é alarme que ninguém lê.
+  return { t, valor, estado: Math.abs(valor - a.soldPrice) >= 0.005 ? 'difere' : 'ok' };
+}
+// A CONCILIAÇÃO É DOS DOIS LADOS, E NÃO UM CARIMBO POR VÍNCULO.
+//
+// A primeira versão desta conta olhava só o vínculo de cada venda, e passou em
+// todos os conferidores — porque os conferidores também olhavam só o vínculo.
+// Duas armadilhas medidas no aplicativo rodando, as duas com a nota em branco:
+//
+//   D. DOIS ANIMAIS APONTANDO PARA O MESMO LANÇAMENTO (vem de restauração de
+//      backup antigo por cima de cadastro novo): aba Vendidas R$ 12.000,00,
+//      Financeiro R$ 6.000,00, nota "2 venda(s) na conta". O vínculo das duas
+//      existe e bate com o valor das duas — e mesmo assim só entrou metade.
+//   F. LANÇAMENTO DE VENDA QUE ANIMAL NENHUM RECLAMA: Vendidas R$ 6.000,00,
+//      Financeiro R$ 12.000,00. Dinheiro no livro que venda nenhuma explica.
+//
+// Por isso a conta aqui começa pelos DOIS TOTAIS — o que a tela soma e o que o
+// livro tem — e declara a diferença ANTES de tentar explicá-la. Assim, uma causa
+// que eu não tenha imaginado ainda aparece como diferença em vez de sumir.
+const vendasLancadas = () => bovT.filter(t => t && t.lock === 'animal');
+function conciliacaoDasVendas(lista) {
+  const c = { n: 0, total: 0, noLivro: 0, diferenca: 0,
+    semLanc: 0, valorSemLanc: 0, divergentes: 0, valorTela: 0, valorLanc: 0,
+    repetidos: 0, valorRepetido: 0, orfaos: 0, valorOrfao: 0, compartilhados: new Set(),
+    aReceber: 0, valorAReceber: 0, vencAReceber: null };
+  const porLanc = new Map();
+  (lista || animals).forEach(a => {
+    // O total é lido pela MESMA regra do cartão "Total recebido" (todo animal
+    // vendido e não morto, com o preço que tiver), e não pela regra do vínculo:
+    // a ressalva cita esse número, e citar um número diferente do que está no
+    // cartão logo acima seria a mentira que ela existe para evitar.
+    if (vendidoDeVerdade(a) && Number.isFinite(a.soldPrice)) c.total += a.soldPrice;
+    const L = lancamentoDaVenda(a);
+    if (!L) return;
+    c.n++;
+    if (L.estado === 'sem') { c.semLanc++; c.valorSemLanc += a.soldPrice; return; }
+    if (L.estado === 'difere') { c.divergentes++; c.valorTela += a.soldPrice; c.valorLanc += L.valor; }
+    const antes = porLanc.get(L.t.id) || 0;
+    // A partir do SEGUNDO animal, o mesmo dinheiro está sendo somado de novo
+    // deste lado e continua uma vez só do outro.
+    if (antes > 0) { c.repetidos++; c.valorRepetido += a.soldPrice; c.compartilhados.add(L.t.id); }
+    porLanc.set(L.t.id, antes + 1);
+  });
+  vendasLancadas().forEach(t => {
+    const v = Number.isFinite(t.amount) ? t.amount : 0;
+    // Lançamento virado para saída à mão conta negativo: é assim que ele entra
+    // no saldo do Financeiro, e a diferença tem de enxergar o mesmo que a tela.
+    c.noLivro += t.type === 'saida' ? -v : v;
+    if (!porLanc.has(t.id)) { c.orfaos++; c.valorOrfao += v; return; }
+    // NÃO É FURO: É PRAZO. Mas o cartão diz "Total recebido", e boi vendido
+    // para o frigorífico pagar em 30 dias não foi recebido. Medido: venda de
+    // R$ 6.000 com vencimento em 20/11 — aba Vendidas "R$ 6.000,00 TOTAL
+    // RECEBIDO", Financeiro por caixa "R$ 0,00". As duas telas estão certas
+    // cada uma na sua pergunta, e é por isso que ninguém desconfia: só a
+    // palavra "recebido" é que está afirmando o que ainda não aconteceu.
+    //
+    // A conta é por LANÇAMENTO, e não por venda: dois animais no mesmo
+    // lançamento a prazo somavam o mesmo dinheiro duas vezes aqui — medido na
+    // varredura, 2 contra 1. Aquele caso já tem a ressalva dele, e esta não
+    // pode inventar dinheiro para reforçá-la.
+    if (aReceber(t)) {
+      c.aReceber++; c.valorAReceber += v;
+      if (!c.vencAReceber || String(t.venc) < c.vencAReceber) c.vencAReceber = String(t.venc);
+    }
+  });
+  c.diferenca = c.total - c.noLivro;
+  return c;
+}
+// A frase sai de um lugar só porque ela aparece em três (aba Vendidas,
+// relatório e, por animal, no arquivo do contador): duas redações da mesma
+// ressalva é como uma delas envelhece sem ninguém notar.
+//
+// A primeira frase é sempre a dos dois números e da diferença. As outras são
+// as causas que o aplicativo CONSEGUE nomear — e elas podem não somar a
+// diferença inteira, o que é exatamente o motivo de a diferença vir declarada
+// antes delas.
+const nVendas = (n, sing, plur) => n === 1 ? '1 venda ' + sing : `${n} vendas ` + plur;
+function ressalvasDaConciliacao(c) {
+  if (!c) return [];
+  const fr = [];
+  // Meio centavo: sem folga, farelo de ponto flutuante vira ressalva inventada.
+  if (Math.abs(c.diferenca) >= 0.005) {
+    fr.push(`Total recebido ${fmtRS(c.total)} · lançado no Financeiro ${fmtRS(c.noLivro)}`
+      + ` — diferença de ${fmtRS(Math.abs(c.diferenca))}.`);
+    if (c.semLanc) fr.push(nVendas(c.semLanc, 'de', 'de') + ` ${fmtRS(c.valorSemLanc)} sem lançamento próprio`
+      + ` — pode${c.semLanc === 1 ? '' : 'm'} estar lançada${c.semLanc === 1 ? '' : 's'} à mão; confira.`);
+    if (c.divergentes) fr.push(nVendas(c.divergentes, 'está', 'estão')
+      + ` no Financeiro por outro valor: ${fmtRS(c.valorTela)} aqui, ${fmtRS(c.valorLanc)} lá.`);
+    if (c.repetidos) fr.push(nVendas(c.repetidos, 'divide', 'dividem')
+      + ` o lançamento de outra: ${fmtRS(c.valorRepetido)} contados duas vezes aqui.`);
+    if (c.orfaos) fr.push(`${c.orfaos} lançamento${c.orfaos === 1 ? '' : 's'} de venda de ${fmtRS(c.valorOrfao)}`
+      + ` no Financeiro sem animal nenhum.`);
+  }
+  // Fora do bloco da diferença de propósito: venda a prazo não é furo, os dois
+  // livros estão certos. O que está errado é a palavra "recebido" no cartão
+  // enquanto o dinheiro ainda não entrou, e isso aparece com diferença zero.
+  if (c.aReceber) fr.push(nVendas(c.aReceber, 'está', 'estão') + ' a prazo: '
+    + `${fmtRS(c.valorAReceber)} ainda não entrou no caixa`
+    + (c.vencAReceber ? ` (vence a partir de ${fmtBR(c.vencAReceber)})` : '') + '.');
+  return fr;
+}
 function renderVendidas() {
   const sold = animals.filter(a => a.sold && !a.dead).sort((a, b) => (b.soldDate || '').localeCompare(a.soldDate || ''));
   const totalRevenue = sold.reduce((s, a) => s + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0);
@@ -2837,24 +2971,63 @@ function renderVendidas() {
   // O que ficou de fora da conta tem de estar escrito: uma média calculada
   // sobre metade das vendas, anunciada como se fosse de todas, é um número
   // errado com cara de certo.
+  // Uma conta só, lida pela nota e por cada linha da lista: a nota diz QUANTAS
+  // e a lista diz QUAIS, e as duas têm de sair do mesmo cálculo.
+  const C = conciliacaoDasVendas();
   const nota = $('vendidas-nota');
   if (nota) {
     const faltam = pa.foraDaConta;
     nota.hidden = !sold.length;
-    nota.innerHTML = !sold.length ? '' : pa.porArroba == null
+    // O "Total recebido" é a soma do que foi DIGITADO em cada animal, e não a
+    // soma do que está lançado no Financeiro. Enquanto os dois batem, dizer
+    // isso seria ruído; quando deixam de bater, o cartão vira uma afirmação que
+    // nenhuma outra tela confirma — e a ressalva passa a ser a base do número.
+    const conc = ressalvasDaConciliacao(C);
+    nota.innerHTML = !sold.length ? '' : (pa.porArroba == null
       ? 'Preencha peso e preço de venda no animal para calcular o preço por arroba.'
       : `Rendimento de carcaça ${fmtN(pa.rend, 1)}% · ${pa.n} venda(s) na conta`
-        + (faltam ? ` · <b>${faltam} sem peso ou preço ficaram de fora</b>` : '');
+        + (faltam ? ` · <b>${faltam} sem peso ou preço ficaram de fora</b>` : ''))
+      + conc.map(f => `<br><b>${f}</b>`).join('');
   }
   const termoVend = buscaDe('vend-busca');
   const naBuscaVend = sold.filter(a2 => casaAnimal(a2, termoVend));
   $('vendidas-list').innerHTML = naBuscaVend.map(a => {
     const ws = wOf(a.id);
-    const w = Number.isFinite(a.soldWeight) ? a.soldWeight : (ws.length ? ws[ws.length - 1].weight : null);
+    // O MESMO LUGAR MOSTRAVA DUAS COISAS DIFERENTES SEM DIZER QUAL.
+    //
+    // Medido: 101 vendido com 480 kg informados e 102 vendido sem peso, com uma
+    // pesagem de 15/07 — a venda foi em 20/10. A lista mostrava "480 kg" e
+    // "390 kg" lado a lado, mesma coluna, mesmo tamanho, nada distinguindo. Quem
+    // lê conclui que o 102 saiu 90 kg mais leve; na verdade o peso de venda dele
+    // é desconhecido e os 390 são de 97 dias antes — pelo GMD do próprio
+    // aplicativo o animal saiu perto dos 480. A ficha do animal já declarava
+    // ("Peso medido na balança de ..."), a lista não.
+    const pesoDaVenda = Number.isFinite(a.soldWeight) && a.soldWeight > 0;
+    const ultimaPes = ws.length ? ws[ws.length - 1] : null;
+    const w = pesoDaVenda ? a.soldWeight : (ultimaPes ? ultimaPes.weight : null);
+    const baseDoPeso = pesoDaVenda || !ultimaPes ? ''
+      : ` · peso da balança de ${fmtBR(ultimaPes.date)}, não da venda`;
+    // A nota em cima diz QUANTAS vendas estão fora de linha com o Financeiro;
+    // sem marca na lista, descobrir QUAIS obrigava a abrir as 168 fichas uma a
+    // uma. Linha sem marca está coberta pela conta declarada na nota.
+    const L = lancamentoDaVenda(a);
+    const marcas = [];
+    if (L && L.estado === 'sem') marcas.push('sem lançamento próprio');
+    else if (L) {
+      if (L.estado === 'difere') marcas.push(`no Financeiro por ${fmtRS(L.valor)}`);
+      // Duas vendas no mesmo lançamento: as duas linhas são marcadas, porque de
+      // fora não dá para saber qual delas é a que está sobrando.
+      if (C.compartilhados.has(L.t.id)) marcas.push('divide o lançamento com outra venda');
+      // Qual venda ainda não foi paga: a nota diz quanto e a partir de quando,
+      // a linha diz quem. Sem isto, achar o boi que o frigorífico ainda deve
+      // obrigava a abrir as fichas uma a uma.
+      if (aReceber(L.t)) marcas.push(`a receber em ${fmtBR(L.t.venc)}`);
+    }
+    const marca = marcas.map(m => ` · <b>${m}</b>`).join('');
     return `<div class="list-item" data-animal-edit="${a.id}">
       <div class="item-main">
         <div class="item-title">${esc(a.ident)}</div>
-        <div class="item-subtitle">${esc(catERaca(a))}${a.soldDate ? ' · vendido em ' + fmtBR(a.soldDate) : ''}</div>
+        <div class="item-subtitle">${esc(catERaca(a))}${a.soldDate ? ' · vendido em ' + fmtBR(a.soldDate) : ''}${baseDoPeso}${marca}</div>
       </div>
       <div class="item-side">
         <div class="value">${w != null ? fmtN(w, 0) + ' kg' : '—'}</div>
@@ -6609,7 +6782,17 @@ $('menu-exp-pes').addEventListener('click', () => {
   // partir das pesagens: o arquivo mostrava um rebanho menor do que o real.
   const rows = ['identificacao;categoria;raca;data;peso_kg;arrobas;gmd_kg_dia;dias_desde_anterior;'
     + 'jejum;situacao;data_entrada;peso_entrada;manejo_data;manejo_medicamento;'
-    + 'data_saida;peso_venda;preco_venda;preco_arroba_venda;causa_morte;observacoes;obs_animal'];
+    + 'data_saida;peso_venda;preco_venda;preco_arroba_venda;lancado_no_financeiro;'
+    + 'causa_morte;observacoes;obs_animal'];
+  // A coluna existe porque a conciliação da aba Vendidas tem de chegar INTEIRA
+  // na planilha: o contador soma preco_venda e compara com o extrato do
+  // Financeiro, e sem esta coluna a diferença de R$ 18.000,00 que a tela já
+  // declara voltava a ser invisível justamente onde ela importa.
+  const lancDe = a => {
+    const L = lancamentoDaVenda(a);
+    return !L ? '' : L.estado === 'ok' ? 'sim'
+      : L.estado === 'sem' ? 'sem lancamento proprio' : 'valor diferente: ' + fmtN(L.valor, 2);
+  };
   const situacaoDe = a => !a ? 'desconhecido' : a.dead ? 'morto' : a.sold ? 'vendido' : 'rebanho';
   const saidaDe = a => !a ? '' : a.dead ? (a.deadDate || '') : a.sold ? (a.soldDate || '') : '';
   const linha = (a, w, gmd, dias) => [
@@ -6635,6 +6818,7 @@ $('menu-exp-pes').addEventListener('click', () => {
     // O preço por arroba já sai calculado: é a conta que o contador e o sócio
     // refariam na planilha, e refazer conta à mão é onde entra o erro.
     a && arrobaDoAnimal(a) != null ? fmtN(arrobaDoAnimal(a), 2) : '',
+    csv(lancDe(a)),
     csv(a && a.deadCause ? a.deadCause : ''),
     csv(w ? w.notes : ''),
     // A observação do cadastro é outra coisa que a da pesagem, e some se as
@@ -7006,8 +7190,17 @@ function exportRelatorio(qual) {
     }
     info('Rebanho', 'Animais no rebanho', String(noRebanhoAgora.length),
       SR.temMovimento ? 'cadastrados um a um, com brinco' : '');
+    // A "receita registrada" aqui é a soma dos preços digitados nas fichas, e o
+    // contador vai comparar com o Financeiro. Medido: com três lançamentos
+    // apagados à mão, este número dava 60.000 e o Financeiro 42.000, sem uma
+    // palavra. A ressalva sai da MESMA função da aba Vendidas.
+    const concRel = ressalvasDaConciliacao(conciliacaoDasVendas());
+    // Quando há ressalva, ela já abre dizendo "Total recebido R$ X": repetir
+    // "receita registrada X" ao lado seria o mesmo número com dois nomes, e
+    // número com dois nomes faz quem lê procurar a diferença que não existe.
     info('Rebanho', 'Vendidos', String(vendidos.length),
-      `receita registrada ${fmtN(vendidos.reduce((s2, a) => s2 + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0), 2)}`);
+      concRel.length ? concRel.join(' ')
+        : `receita registrada ${fmtN(vendidos.reduce((s2, a) => s2 + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0), 2)}`);
     info('Rebanho', 'Mortos', String(mortos.length), '');
     info('Rebanho', 'Taxa de mortalidade', base ? fmtN(mortos.length / base * 100, 1) + '%' : '—',
       base ? `${mortos.length} de ${base} (rebanho + mortos)` : 'sem base de cálculo');

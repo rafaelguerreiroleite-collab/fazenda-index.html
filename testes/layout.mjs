@@ -92,6 +92,52 @@ export default async function () {
   t.conferir('e a da Fazenda, que era a pior',
     alt.fazenda['fz-lista'] < 760, `${alt.fazenda['fz-lista']}px (era 1997)`);
 
+  // A aba Vendidas ganhou uma nota que CRESCE: a conciliação com o Financeiro
+  // escreve uma frase por causa encontrada, e no pior caso são cinco linhas.
+  // Esta conferência existe porque o mesmo erro já foi cometido uma vez — a base
+  // do GMD escrita dentro do cartão empurrou a lista de animais de 836 px para
+  // 860 px, fora da tela de 844, e só a medição mostrou.
+  const vend = await pagina.evaluate(`(function () {
+    var medir = function () {
+      var topo = $('bov-vendidas').getBoundingClientRect().top + window.scrollY;
+      var el = document.querySelector('#vendidas-list .list-item');
+      return el ? Math.round(el.getBoundingClientRect().top + window.scrollY - topo) : -1;
+    };
+    animals = []; bovT = [];
+    for (var i = 1; i <= 10; i++) {
+      animals.push({ id: 'z' + i, ident: String(100 + i), cat: 'Novilho', sold: true,
+        soldDate: '2026-10-20', soldWeight: 480, soldPrice: 6000, linkTrans: 'Z' + i });
+      bovT.push({ id: 'Z' + i, date: '2026-10-20', type: 'entrada', amount: 6000,
+        category: 'Venda de gado', notes: String(100 + i), lock: 'animal' });
+    }
+    weighings = []; avT = []; gerT = []; items = []; moves = []; rebmov = [];
+    custoParams = Object.assign({}, CUSTO_VAZIO, { rend: 50 });
+    settings.yield = 50;
+    recomputarLivros();
+    tab = 'bovinos'; seg = 'vendidas'; detailAnimal = null; render();
+    var out = { limpo: medir() };
+    // Os quatro furos ao mesmo tempo, mais "ficaram de fora": a nota mais
+    // comprida que o aplicativo consegue escrever nesta tela.
+    animals[1].linkTrans = null;
+    animals[2].linkTrans = animals[3].linkTrans;
+    bovT.find(function (x) { return x.id === 'Z5'; }).amount = 9000;
+    delete animals[6].soldWeight;
+    bovT.push({ id: 'ZORF', date: '2026-10-20', type: 'entrada', amount: 7000,
+      category: 'Venda de gado', lock: 'animal' });
+    recomputarLivros(); render();
+    out.pior = medir();
+    out.linhas = (document.getElementById('vendidas-nota').innerText.match(/\\n/g) || []).length + 1;
+    return out;
+  })()`);
+  t.conferir('a lista de vendas começa na primeira tela',
+    vend.limpo >= 0 && vend.limpo < 700, `${vend.limpo}px`);
+  t.conferir('e continua começando nela com a nota inteira da conciliação',
+    vend.pior >= 0 && vend.pior < 700, `${vend.pior}px com ${vend.linhas} linhas de nota`);
+  // A medição acima trocou a fazenda inteira; as seções seguintes leem a de
+  // MONTAR. Sem devolver os dados, cinco conferências de bloco dobrável
+  // acusavam layout quebrado num aplicativo intacto — medido.
+  await pagina.evaluate(`(${MONTAR.toString()})()`);
+
   t.secao('fechado não é mudo');
   const cab = await pagina.evaluate(`(function () {
     const out = {};

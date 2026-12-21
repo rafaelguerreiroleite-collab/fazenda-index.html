@@ -209,7 +209,313 @@ export default async function () {
   t.conferir('mas o lançamento digitado à mão ainda dispara o aviso',
     dialogos.some(d => /DUPLICIDADE/.test(d)), dialogos.map(d => d.slice(0, 70)).join(' | '));
 
-  // ---------- 4. varredura: as conciliações em fazendas sorteadas ----------
+  // ---------- 4. quando os dois livros NÃO fecham, a tela DIZ ----------
+  //
+  // O que a seção 3 consertou foi a CAUSA de um dos furos (o alarme tocando no
+  // trabalho normal). O furo em si continuava mudo, e ele tem três portas:
+  // apagar à mão no Financeiro o lançamento que a venda gerou, editar o valor
+  // dele à mão, ou responder "já está lançado" ao aviso de duplicidade.
+  //
+  // MEDIDO ANTES DO CONSERTO, com dez vendas de R$ 6.000 e três lançamentos
+  // apagados: aba Vendidas "R$ 60.000,00 TOTAL RECEBIDO" com a nota "10
+  // venda(s) na conta", Financeiro "R$ 42.000,00 ENTRADAS", Fazenda R$ 42.000 —
+  // três telas, dois números, e nenhuma palavra em nenhuma delas. R$ 18.000,00
+  // de diferença, e é o 42.000 que vai para o contador.
+  //
+  // A conferência aqui NÃO refaz a conta da conciliação: ela lê o número que a
+  // tela mostra, lê a ressalva que a tela escreveu, e exige que os dois juntos
+  // reproduzam o número da OUTRA tela. Conferidor que somasse soldPrice de novo
+  // concordaria com o próprio erro.
+  t.secao('a aba Vendidas declara quanto do que mostra não está no Financeiro');
+  const fazendaDeVendas = n => `(function () {
+    animals = []; bovT = []; weighings = []; avT = []; gerT = [];
+    items = []; moves = []; rebmov = []; extraT = {}; atividades = [];
+    for (let i = 1; i <= ${n}; i++) {
+      animals.push({ id: 'v' + i, ident: String(100 + i), cat: 'Novilho', sold: true,
+        soldDate: '2026-10-20', soldWeight: 480, soldPrice: 6000, linkTrans: 'LV' + i });
+      bovT.push({ id: 'LV' + i, date: '2026-10-20', type: 'entrada', amount: 6000,
+        category: 'Venda de gado', notes: String(100 + i), lock: 'animal' });
+    }
+    custoParams = Object.assign({}, CUSTO_VAZIO, { rend: 50 });
+    settings.yield = 50;
+    recomputarLivros(); tab = 'bovinos'; seg = 'vendidas'; detailAnimal = null; render();
+  })()`;
+  // Lê as DUAS telas e a frase que uma delas escreveu, sem nenhuma conta nossa.
+  const duasTelas = `(function () {
+    var num = function (s) { return Number(String(s || '').replace(/\\./g, '').replace(',', '.')); };
+    var rs = function (txt) {
+      var m = String(txt || '').match(/R\\$[\\s\\u00a0]*([\\d.,]+)/);
+      return m ? num(m[1]) : null;
+    };
+    tab = 'bovinos'; seg = 'vendidas'; render();
+    var cartoes = Array.from(document.querySelectorAll('#vendidas-stats .stat-card'));
+    var card = cartoes.find(function (c) { return /Total recebido/i.test(c.innerText); });
+    var nota = (document.getElementById('vendidas-nota') || { innerText: '' }).innerText;
+    var marcadas = Array.from(document.querySelectorAll('#vendidas-list .list-item'))
+      .filter(function (e) { return /sem lan|no Financeiro por|divide o lan/.test(e.innerText); })
+      .map(function (e) { return (e.querySelector('.item-title') || {}).innerText; });
+    var cabeca = nota.match(/Total recebido R\\$[\\s\\u00a0]*([\\d.,]+) · lançado no Financeiro R\\$[\\s\\u00a0]*([\\d.,]+) — diferença de R\\$[\\s\\u00a0]*([\\d.,]+)\\./);
+    var semLanc = nota.match(/(\\d+) vendas? de R\\$[\\s\\u00a0]*([\\d.,]+) sem lan/);
+    var difere = nota.match(/(\\d+) vendas? (?:está|estão) no Financeiro por outro valor: R\\$[\\s\\u00a0]*([\\d.,]+) aqui, R\\$[\\s\\u00a0]*([\\d.,]+) l/);
+    var repetido = nota.match(/(\\d+) vendas? (?:divide|dividem) o lançamento de outra: R\\$[\\s\\u00a0]*([\\d.,]+)/);
+    var orfao = nota.match(/(\\d+) lançamentos? de venda de R\\$[\\s\\u00a0]*([\\d.,]+) no Financeiro sem animal/);
+    // A aba Vendidas mostra TODAS as vendas; o Financeiro filtra por período.
+    // Comparar "todas as vendas" com "as entradas de dezembro" daria uma
+    // diferença que não é furo nenhum — é a pergunta errada.
+    seg = 'financeiro';
+    document.getElementById('bfin-period').value = 'all';
+    render();
+    var entradas = null;
+    Array.from(document.querySelectorAll('#bfin-balance .bc-split > div')).forEach(function (c) {
+      var lbl = c.querySelector('.lbl');
+      if (lbl && /Entradas/i.test(lbl.innerText)) entradas = rs(c.innerText);
+    });
+    return {
+      recebido: card ? rs(card.innerText) : null,
+      entradas: entradas,
+      nota: nota.replace(/\\n/g, ' '),
+      marcadas: marcadas,
+      declarado: {
+        temCabeca: !!cabeca,
+        totalDito: cabeca ? num(cabeca[1]) : null,
+        livroDito: cabeca ? num(cabeca[2]) : null,
+        difDita: cabeca ? num(cabeca[3]) : null,
+        semLancN: semLanc ? Number(semLanc[1]) : 0,
+        semLancR: semLanc ? num(semLanc[2]) : 0,
+        difereN: difere ? Number(difere[1]) : 0,
+        aqui: difere ? num(difere[2]) : 0,
+        la: difere ? num(difere[3]) : 0,
+        repetidoN: repetido ? Number(repetido[1]) : 0,
+        repetidoR: repetido ? num(repetido[2]) : 0,
+        orfaoN: orfao ? Number(orfao[1]) : 0,
+        orfaoR: orfao ? num(orfao[2]) : 0
+      }
+    };
+  })()`;
+
+  // 4.1 — tudo batendo: a tela NÃO pode inventar ressalva nenhuma
+  await pagina.evaluate(fazendaDeVendas(10));
+  const certo = await pagina.evaluate(duasTelas);
+  t.conferir('com tudo lançado, a nota não inventa ressalva',
+    !certo.declarado.temCabeca && certo.declarado.semLancN === 0 && certo.declarado.difereN === 0
+      && !/sem lan|outro valor|diferença/.test(certo.nota), certo.nota);
+  t.conferir('e as duas telas mostram o mesmo dinheiro',
+    certo.recebido === 60000 && certo.entradas === 60000,
+    `vendidas ${certo.recebido} · financeiro ${certo.entradas}`);
+  t.conferir('e nenhuma linha da lista aparece marcada',
+    certo.marcadas.length === 0, certo.marcadas.join(' · '));
+
+  // 4.2 — três lançamentos apagados à mão no Financeiro
+  await pagina.evaluate(fazendaDeVendas(10));
+  dialogos = []; responder = true;
+  await pagina.evaluate(`(function () {
+    tab = 'bovinos'; seg = 'financeiro'; render();
+    ['LV2', 'LV5', 'LV9'].forEach(function (id) {
+      openTrans('bov', bovT.find(function (x) { return x.id === id; }));
+      document.getElementById('btn-delete-transaction').click();
+    });
+  })()`);
+  await pagina.waitForTimeout(240);
+  const furo = await pagina.evaluate(duasTelas);
+  t.conferir('apagar o lançamento no Financeiro solta o vínculo da venda',
+    furo.declarado.semLancN === 3, furo.nota);
+  t.conferir('e a nota diz QUANTO ficou sem lançamento próprio',
+    furo.declarado.semLancR === 18000, `declarou ${furo.declarado.semLancR}`);
+  // A PROPRIEDADE, e é esta que vale: a nota declara os DOIS totais, e o que
+  // ela chama de "lançado no Financeiro" tem de ser o número que o Financeiro
+  // mostra. Nenhuma fórmula nossa no meio — se a ressalva mentir em um centavo,
+  // esta conta não fecha. (A primeira versão deste conferidor somava
+  // `recebido − semLancR` e passava em verde enquanto a causa fosse o vínculo
+  // perdido; dois animais no mesmo lançamento passavam batido pelos dois.)
+  t.conferir('a nota declara o total da tela, igual ao cartão',
+    furo.declarado.totalDito === furo.recebido,
+    `nota ${furo.declarado.totalDito} · cartão ${furo.recebido}`);
+  t.conferir('e declara o do Financeiro, igual ao que o Financeiro mostra',
+    furo.declarado.livroDito === furo.entradas,
+    `nota ${furo.declarado.livroDito} · financeiro ${furo.entradas}`);
+  t.conferir('e a diferença declarada é a subtração dos dois',
+    furo.declarado.difDita === Math.abs(furo.recebido - furo.entradas),
+    `${furo.recebido} − ${furo.entradas} vs ${furo.declarado.difDita}`);
+  t.conferir('e a lista marca exatamente as três vendas afetadas',
+    furo.marcadas.length === 3 && ['102', '105', '109'].every(function (b) {
+      return furo.marcadas.indexOf(b) >= 0;
+    }), furo.marcadas.join(' · '));
+
+  // 4.3 — e um valor editado à mão por cima disso
+  await pagina.evaluate(`(function () {
+    tab = 'bovinos'; seg = 'financeiro'; render();
+    openTrans('bov', bovT.find(function (x) { return x.id === 'LV3'; }));
+    document.getElementById('t-amount').value = '9.000,00';
+    document.getElementById('form-transaction').dispatchEvent(new Event('submit', { cancelable: true }));
+  })()`);
+  await pagina.waitForTimeout(240);
+  const misto = await pagina.evaluate(duasTelas);
+  t.conferir('editar o valor à mão aparece na nota, com os dois valores',
+    misto.declarado.difereN === 1 && misto.declarado.aqui === 6000 && misto.declarado.la === 9000,
+    misto.nota);
+  t.conferir('e os dois totais declarados continuam batendo com as duas telas',
+    misto.declarado.totalDito === misto.recebido && misto.declarado.livroDito === misto.entradas
+      && misto.declarado.difDita === Math.abs(misto.recebido - misto.entradas),
+    `${misto.declarado.totalDito}/${misto.recebido} · ${misto.declarado.livroDito}/${misto.entradas}`
+      + ` · dif ${misto.declarado.difDita}`);
+  const linha103 = await pagina.evaluate(`(function () {
+    tab = 'bovinos'; seg = 'vendidas'; render();
+    var it = Array.from(document.querySelectorAll('#vendidas-list .list-item'))
+      .find(function (e) { return /^103$/m.test(e.innerText); });
+    return it ? it.innerText.replace(/\\n/g, ' ') : '(não achou a linha do 103)';
+  })()`);
+  t.conferir('a linha do animal editado diz por quanto ele está no Financeiro',
+    /no Financeiro por R\$[\s\u00a0]*9\.000,00/.test(linha103), linha103);
+
+  // 4.4 — o vínculo EXISTE e mesmo assim mente: dois animais no mesmo
+  // lançamento, e lançamento de venda que animal nenhum reclama. Os dois vêm de
+  // restauração de backup antigo por cima de cadastro novo, e os dois passavam
+  // em verde pela primeira versão deste conferidor — que olhava só o vínculo de
+  // cada venda, como o conserto que ele deveria cobrar.
+  const sozinho = async (animais, lancamentos) => {
+    await pagina.evaluate(`(function () {
+      animals = ${JSON.stringify(animais)};
+      bovT = ${JSON.stringify(lancamentos)};
+      weighings = []; avT = []; gerT = []; items = []; moves = []; rebmov = [];
+      extraT = {}; atividades = [];
+      custoParams = Object.assign({}, CUSTO_VAZIO, { rend: 50 });
+      settings.yield = 50;
+      recomputarLivros(); tab = 'bovinos'; seg = 'vendidas'; detailAnimal = null; render();
+    })()`);
+    return pagina.evaluate(duasTelas);
+  };
+  const venda = (id, ident, link) => ({ id, ident, cat: 'Boi', sold: true,
+    soldDate: '2026-10-20', soldWeight: 480, soldPrice: 6000, linkTrans: link });
+  const lanc = (id, nota) => ({ id, date: '2026-10-20', type: 'entrada', amount: 6000,
+    category: 'Venda de gado', notes: nota, lock: 'animal' });
+
+  const dividido = await sozinho(
+    [venda('d1', '101', 'LX'), venda('d2', '102', 'LX')], [lanc('LX', '101')]);
+  t.conferir('dois animais no mesmo lançamento são denunciados',
+    dividido.declarado.repetidoN === 1 && dividido.declarado.repetidoR === 6000,
+    dividido.nota);
+  t.conferir('e a tela declara os dois totais: 12.000 aqui, 6.000 no Financeiro',
+    dividido.declarado.totalDito === 12000 && dividido.declarado.livroDito === 6000
+      && dividido.declarado.livroDito === dividido.entradas,
+    `${dividido.declarado.totalDito} · ${dividido.declarado.livroDito} · fin ${dividido.entradas}`);
+  t.conferir('as DUAS linhas são marcadas, porque de fora não dá para saber qual sobra',
+    dividido.marcadas.length === 2, dividido.marcadas.join(' · '));
+
+  const orfao = await sozinho(
+    [venda('f1', '201', 'LA')], [lanc('LA', '201'), lanc('LB', '202')]);
+  t.conferir('lançamento de venda sem animal nenhum é denunciado',
+    orfao.declarado.orfaoN === 1 && orfao.declarado.orfaoR === 6000, orfao.nota);
+  t.conferir('e a diferença aparece para o outro lado: 6.000 aqui, 12.000 lá',
+    orfao.declarado.totalDito === 6000 && orfao.declarado.livroDito === 12000
+      && orfao.declarado.difDita === 6000, orfao.nota);
+
+  // 4.42 — VENDA A PRAZO NÃO É FURO, MAS "RECEBIDO" TAMBÉM NÃO É VERDADE.
+  //
+  // MEDIDO: venda de R$ 6.000 com vencimento em 20/11 — aba Vendidas
+  // "R$ 6.000,00 TOTAL RECEBIDO", Financeiro por caixa "R$ 0,00", e as duas
+  // telas certas cada uma na sua pergunta. É o caso normal da fazenda (o
+  // frigorífico paga em 30 dias) e por isso ninguém desconfia: só a palavra
+  // "recebido" é que afirma o que ainda não aconteceu.
+  const aPrazo = await sozinho(
+    [venda('p1', '301', 'LP1')],
+    [Object.assign(lanc('LP1', '301'), { venc: '2026-11-20', pago: false })]);
+  t.conferir('venda a prazo NÃO entra como diferença entre os dois livros',
+    !aPrazo.declarado.temCabeca && aPrazo.declarado.semLancN === 0, aPrazo.nota);
+  t.conferir('mas a tela declara que o dinheiro ainda não entrou, e desde quando',
+    /ainda não entrou no caixa/.test(aPrazo.nota) && /20\/11\/26/.test(aPrazo.nota),
+    aPrazo.nota);
+  t.conferir('e a linha diz qual venda é',
+    aPrazo.marcadas.length === 0
+      && /a receber em 20\/11\/26/.test(await pagina.evaluate(`(function () {
+        return (document.querySelector('#vendidas-list .list-item') || { innerText: '' }).innerText;
+      })()`)), 'a linha não disse o vencimento');
+  // Paga, cala: recebimento liquidado não é ressalva nenhuma.
+  const paga = await sozinho(
+    [venda('p2', '302', 'LP2')],
+    [Object.assign(lanc('LP2', '302'), { venc: '2026-11-20', pago: true, pagoEm: '2026-11-21' })]);
+  t.conferir('depois de recebida, a ressalva do prazo some',
+    !/ainda não entrou/.test(paga.nota) && !paga.declarado.temCabeca, paga.nota);
+
+  // 4.45 — O NÚMERO QUE A NOTA CITA É O DO CARTÃO, mesmo com registro estragado.
+  //
+  // O cartão "Total recebido" soma TODO animal vendido e não morto, com o preço
+  // que tiver; a análise do vínculo só olha venda com preço positivo. Enquanto
+  // todo preço for positivo as duas regras dão o mesmo número, e foi por isso
+  // que esta diferença passou batida no teste de mutação: trocar uma regra pela
+  // outra não quebrava conferência nenhuma. Um preço negativo (vem de
+  // restauração e de importação, não do formulário) separa as duas — e a nota
+  // citando um total diferente do cartão logo acima é exatamente a mentira que
+  // ela foi feita para evitar.
+  const estragada = await sozinho([
+    venda('e1', '101', 'LE1'),
+    Object.assign(venda('e2', '102', null), { soldPrice: -500 })
+  ], [lanc('LE1', '101')]);
+  t.conferir('com preço negativo no cadastro, a nota cita o total do cartão',
+    estragada.declarado.totalDito === estragada.recebido,
+    `nota ${estragada.declarado.totalDito} · cartão ${estragada.recebido}`);
+  t.conferir('e a diferença declarada continua sendo a das duas telas',
+    estragada.declarado.difDita === Math.abs(estragada.recebido - estragada.entradas),
+    `${estragada.recebido} vs ${estragada.entradas} · dif ${estragada.declarado.difDita}`);
+
+  // 4.5 — a mesma ressalva tem de chegar ao contador, nas duas pontas.
+  // Monta de novo o cenário misto: as conferências acima trocaram os dados.
+  const contabil = await sozinho([
+    venda('c1', '101', 'LC1'), venda('c2', '102', null),
+    venda('c3', '103', 'LC3'), venda('c4', '104', 'LC4')
+  ], [
+    lanc('LC1', '101'),
+    Object.assign(lanc('LC3', '103'), { amount: 9000 }),
+    lanc('LC4', '104')
+  ]);
+  t.conferir('o cenário do contador está montado como se espera',
+    contabil.declarado.semLancN === 1 && contabil.declarado.difereN === 1,
+    contabil.nota);
+  const papelada = await pagina.evaluate(`(async function () {
+    var pegar = async function (nome) {
+      var got = [];
+      var orig = window.download;
+      window.download = function (arq, corpo) { got.push({ arq: arq, corpo: corpo }); };
+      var el = document.getElementById(nome);
+      if (el) el.click();
+      await new Promise(function (r) { setTimeout(r, 400); });
+      window.download = orig;
+      return got[0] || null;
+    };
+    var rel = await pegar('menu-rel-bov');
+    var pes = await pegar('menu-exp-pes');
+    var linhas = pes ? pes.corpo.split('\\n').filter(Boolean) : [];
+    var col = linhas.length ? linhas[0].split(';').indexOf('lancado_no_financeiro') : -1;
+    return {
+      relVendidos: rel ? (rel.corpo.split('\\n').find(function (l) { return /;Vendidos;/.test(l); }) || '') : '',
+      col: col,
+      colunas: linhas.length > 1 ? linhas.map(function (l) { return l.split(';').length; }) : [],
+      porAnimal: linhas.slice(1).map(function (l) {
+        var c = l.split(';');
+        return c[0] + '=' + (c[col] || '');
+      })
+    };
+  })()`);
+  // Mesma função, mesma frase: se alguém reescrever uma das duas, a outra
+  // denuncia. Foi assim que o apoio do Resumo foi pego pedindo o nome errado.
+  t.conferir('o relatório do contador repete a MESMA frase da tela',
+    contabil.declarado.semLancN > 0
+      && papelada.relVendidos.indexOf('lançado no Financeiro') >= 0
+      && papelada.relVendidos.indexOf('sem lançamento próprio') >= 0
+      && papelada.relVendidos.indexOf('por outro valor') >= 0,
+    papelada.relVendidos.slice(0, 200));
+  t.conferir('e o CSV de pesagens traz a coluna do lançamento',
+    papelada.col >= 0, `coluna ${papelada.col}`);
+  t.conferir('com um estado por animal: sim, sem lançamento, ou valor diferente',
+    papelada.porAnimal.indexOf('102=sem lancamento proprio') >= 0
+      && papelada.porAnimal.some(function (x) { return /^103=valor diferente: 9\.000,00$/.test(x); })
+      && papelada.porAnimal.indexOf('101=sim') >= 0,
+    papelada.porAnimal.join(' · '));
+  // Coluna nova é onde a planilha do contador desalinha sem avisar.
+  t.conferir('e todas as linhas continuam com o mesmo número de colunas',
+    papelada.colunas.length > 1 && papelada.colunas.every(function (c) { return c === papelada.colunas[0]; }),
+    papelada.colunas.join('/'));
+
+  // ---------- 5. varredura: as conciliações em fazendas sorteadas ----------
   t.secao(`as conciliações fecham em qualquer fazenda (${QTD.toLocaleString('pt-BR')} sorteios)`);
   const f = await pagina.evaluate(`(function (N) {
     let _s = ${SEMENTE} >>> 0;
@@ -303,6 +609,83 @@ export default async function () {
       regra('toda venda com preço tem um lançamento, e um só',
         animals.filter(a => a.sold && a.soldPrice > 0).every(a => a.linkTrans
           && bovT.filter(x => x.id === a.linkTrans).length === 1), 'links');
+      // A fazenda acima é a SAUDÁVEL: todo vínculo no lugar. Antes de estragar
+      // nada, a conciliação tem de ficar CALADA — alarme que toca sozinho em
+      // uma fazenda em ordem é alarme que ninguém lê quando é de verdade.
+      const sa = conciliacaoDasVendas();
+      regra('em fazenda sem defeito nenhum, a conciliação fica calada',
+        Math.abs(sa.diferenca) < 0.005 && ressalvasDaConciliacao(sa).length === 0,
+        'diferença ' + sa.diferenca + ' · ' + ressalvasDaConciliacao(sa).join(' | '));
+
+      // --- agora o vínculo é estragado DE PROPÓSITO, de todos os jeitos de uma
+      // vez, e a conta dos dois lados tem de continuar fechando. É aqui que
+      // aparecem as combinações que nenhuma lista de casos pensa sozinha.
+      const vend = animals.filter(a => a.sold && !a.dead && a.soldPrice > 0);
+      vend.forEach(a => {
+        const d = rnd();
+        if (d < 0.15) { a.linkTrans = null; }                       // apagado à mão
+        else if (d < 0.3) { a.linkTrans = 'nao-existe-' + k; }       // vínculo pendurado
+        else if (d < 0.4 && bovT.length) {                           // dividindo com outra
+          a.linkTrans = bovT[ent(0, bovT.length - 1)].id;
+        } else if (d < 0.5) {                                        // valor editado à mão
+          const tr = bovT.find(x => x.id === a.linkTrans);
+          if (tr) tr.amount = Math.round(tr.amount * (0.5 + rnd()) * 100) / 100;
+        } else if (d < 0.55) {                                       // virado para saída
+          const tr = bovT.find(x => x.id === a.linkTrans);
+          if (tr) tr.type = 'saida';
+        } else if (d < 0.7) {                                        // vendida a prazo
+          const tr = bovT.find(x => x.id === a.linkTrans);
+          if (tr) { tr.venc = '2026-11-' + p2(ent(1, 28)); tr.pago = rnd() < 0.5; }
+        }
+      });
+      // O órfão às vezes nasce a prazo: é assim que se descobre se a conta do
+      // "a receber" está somando lançamento que venda nenhuma reclama.
+      if (rnd() < 0.3) bovT.push(Object.assign({ id: 'orf' + k, date: '2026-10-20',
+        type: 'entrada', amount: ent(10000, 500000) / 100, category: 'Venda de gado',
+        lock: 'animal' }, rnd() < 0.5 ? { venc: '2026-12-10', pago: false } : {}));
+      recomputarLivros();
+
+      // As DUAS somas, feitas aqui com as regras que as TELAS usam — e não com
+      // as da função que está sendo conferida.
+      const c = conciliacaoDasVendas();
+      const totalTela = animals.filter(a => a.sold && !a.dead)
+        .reduce((x, a) => x + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0);
+      const totalLivro = bovT.filter(x => x.lock === 'animal')
+        .reduce((x, tr) => x + (tr.type === 'saida' ? -tr.amount : tr.amount), 0);
+      regra('o total declarado é o mesmo que o cartão "Total recebido" soma',
+        quase(c.total, totalTela, 0.005), c.total + ' vs ' + totalTela);
+      regra('o total do livro declarado é o que os lançamentos de venda somam',
+        quase(c.noLivro, totalLivro, 0.005), c.noLivro + ' vs ' + totalLivro);
+      regra('e a diferença declarada é a subtração dos dois',
+        quase(c.diferenca, totalTela - totalLivro, 0.005),
+        c.diferenca + ' vs ' + (totalTela - totalLivro));
+      // A regra que fecha o laço: fala quando há o que falar, cala quando não
+      // há. Há o que falar em dois casos — os dois livros discordam, ou alguma
+      // venda está a prazo e o cartão diz "recebido" mesmo assim.
+      const fr = ressalvasDaConciliacao(c);
+      const aberto = bovT.filter(x => x.lock === 'animal' && x.venc && !x.pago
+        && x.type === 'entrada'
+        && animals.some(a => a.linkTrans === x.id && a.sold && !a.dead && a.soldPrice > 0)).length;
+      regra('há ressalva exatamente quando há o que ressalvar',
+        (fr.length > 0) === (Math.abs(totalTela - totalLivro) >= 0.005 || aberto > 0),
+        'dif ' + (totalTela - totalLivro) + ' · a prazo ' + aberto + ' · ' + fr.length + ' frase(s)');
+      regra('e a conta do que está a prazo é a dos lançamentos em aberto',
+        c.aReceber === aberto, c.aReceber + ' vs ' + aberto);
+      if (Math.abs(totalTela - totalLivro) >= 0.005) {
+        // A primeira frase é a dos dois números: ela tem de citar os dois, e com
+        // os mesmos centavos que as telas mostram.
+        // fr.length no teste, e não só fr[0]: sem isso, uma fazenda sorteada
+        // sem venda nenhuma mas com lançamento órfão derrubava a varredura
+        // inteira com "Cannot read properties of undefined" em vez de acusar a
+        // falha — e varredura que estoura não conta nada do que vinha depois.
+        regra('a primeira frase cita os dois totais, com os centavos das telas',
+          fr.length > 0 && fr[0].indexOf(fmtRS(totalTela)) >= 0
+            && fr[0].indexOf(fmtRS(totalLivro)) >= 0,
+          fr.length ? fr[0] : '(os dois lados discordam e nenhuma frase saiu)');
+      }
+      regra('nenhuma venda é contada como furo de dois tipos ao mesmo tempo',
+        c.semLanc + c.divergentes <= c.n && c.repetidos <= c.n,
+        c.semLanc + '+' + c.divergentes + ' de ' + c.n);
     }
     return falhas;
   })(${QTD})`);
