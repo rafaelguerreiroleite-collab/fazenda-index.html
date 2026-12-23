@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 133;
+const VERSAO = 134;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -9378,7 +9378,18 @@ const casasDe = v => {
 const vezesMil = v => Math.round(v * 100000) / 100;
 function valoresSuspeitos() {
   const achados = [];
-  const dinheiro = v => Number.isFinite(v) && v > 0 && (casasDe(v) > 2 || v < CV_DINHEIRO);
+  // O QUE ESTA TELA CHAMA DE SUSPEITO.
+  //
+  // O `v > 0` daqui era uma peneira que jogava fora justamente o que ela
+  // devia pegar: negativo e zero saíam ANTES do teste, e por isso não
+  // apareciam em achado nenhum. MEDIDO: uma entrada de −R$ 5.000 e uma saída
+  // de −R$ 100 vindas de backup davam 0 achados nesta tela, enquanto o resumo
+  // da Fazenda somava receitas R$ 2.000, custos −R$ 100 e saldo R$ 2.100 — a
+  // saída NEGATIVA aumentando o saldo, que é o lado que engana para melhor.
+  //
+  // Valor que o aplicativo não consegue ler entra aqui também: esta é a tela
+  // onde ele se conserta, e o aviso do saldo manda o dono exatamente para cá.
+  const dinheiro = v => !Number.isFinite(v) || casasDe(v) > 2 || v < CV_DINHEIRO;
   const grupoVisto = new Set();
   LIVROS.forEach(b => arrLivro(b).forEach(t => {
     if (!dinheiro(valorDe(t))) return;
@@ -9404,12 +9415,30 @@ function valoresSuspeitos() {
   }));
   moves.forEach(m => {
     if (m.type !== 'entrada') return;
-    const total = (numeroDe(m.qty) || 0) * (numeroDe(m.cost) || 0);
-    if (!dinheiro(total) && !(Number.isFinite(numeroDe(m.cost)) && casasDe(numeroDe(m.cost)) > 2)) return;
+    // O CAMPO CHAMA-SE unitCost. `m.cost` NÃO EXISTE no movimento — nunca foi
+    // gravado em lugar nenhum — e por isso este ramo inteiro era código morto:
+    // o total dava sempre 0, 0 não passava na peneira, e a função devolvia
+    // antes de olhar a compra. MEDIDO: uma compra de 10 kg a R$ 0,35 (total
+    // R$ 3,50, o sintoma clássico de casa decimal perdida) e outra a
+    // R$ 1,2345 o quilo davam ZERO achados — e o comentário logo acima
+    // afirmava que a compra de estoque era conferida aqui.
+    const preco = numeroDe(m.unitCost);
+    const qtd = numeroDe(m.qty);
+    // Compra sem preço não é erro: a saída de estoque e a entrada de brinde
+    // não têm custo. O que é erro é preço escrito e ilegível.
+    if (m.unitCost == null || m.unitCost === '') return;
+    // Arredondar para centavo ANTES de testar não é enfeite: 100 × 1,15 dá
+    // 114.99999999999999 em JavaScript, com 14 casas decimais, e a peneira
+    // "mais de duas casas" acusaria de grave uma compra perfeitamente normal.
+    const total = Number.isFinite(preco) && Number.isFinite(qtd)
+      ? Math.round(qtd * preco * 100) / 100 : NaN;
+    if (!dinheiro(total) && !(Number.isFinite(preco) && casasDe(preco) > 2)) return;
     const it = items.find(x => x.id === m.itemId);
-    achados.push({ o: 'move', grave: casasDe(numeroDe(m.cost) || 0) > 2, id: m.id, itemId: m.itemId,
+    achados.push({ o: 'move', grave: !Number.isFinite(preco) || casasDe(preco) > 2, id: m.id, itemId: m.itemId,
       valor: total, data: m.date,
-      quem: `Compra de estoque · ${it ? it.name : 'item removido'} · ${fmtN(numeroDe(m.qty), 2)} ${it ? it.unit : ''} × ${fmtRS(numeroDe(m.cost) || 0)}` });
+      quem: `Compra de estoque · ${it ? it.name : 'item removido'} · ${fmtN(qtd, 2)} ${it ? it.unit : ''}`
+        + ` × ${!Number.isFinite(preco) ? 'preço ilegível'
+              : casasDe(preco) > 2 ? 'R$ ' + fmtN(preco, casasDe(preco)) : fmtRS(preco)}` });
   });
   animals.forEach(a => {
     if (!a.sold || !dinheiro(precoVendaDe(a))) return;
@@ -9430,11 +9459,14 @@ function valoresSuspeitos() {
         + (n > 0 ? ` · ${fmtRS(numeroDe(m.valor) / n)} por cabeça` : '') });
   });
   weighings.forEach(w => {
-    if (!Number.isFinite(w.weight) || w.weight <= 0 || w.weight >= CV_PESO) return;
+    // Pelo peso CRU, a pesagem de "4" (texto) escapava enquanto a de 4 (número)
+    // era pega — o mesmo erro de digitação, um achado só. Medido.
+    const kg = numeroDe(w.weight);
+    if (Number.isFinite(kg) && (kg <= 0 || kg >= CV_PESO)) return;
     const a = animals.find(x => x.id === w.animalId);
     achados.push({ o: 'pesagem', grave: true, id: w.id, animalId: w.animalId,
-      peso: w.weight, data: w.date,
-      quem: `Pesagem de ${a ? a.ident : '?'} · ${fmtN(w.weight, 1)} kg` });
+      peso: kg, data: w.date,
+      quem: `Pesagem de ${a ? a.ident : '?'} · ${Number.isFinite(kg) ? fmtN(kg, 1) + ' kg' : 'peso ilegível'}` });
   });
   return achados.sort((x, y) => (y.grave - x.grave) || String(y.data).localeCompare(String(x.data)));
 }
@@ -9458,7 +9490,17 @@ function renderConferir() {
   }
   const graves = achados.filter(a => a.grave), olhar = achados.filter(a => !a.grave);
   const linha = a => {
-    const valor = a.o === 'pesagem' ? `${fmtN(a.peso, 1)} kg` : fmtRS(a.valor);
+    // Mostrar arredondado o número que a tela está acusando esconde o próprio
+    // defeito: R$ 1,2345 saía "R$ 1,23", e o dono abria a ficha sem saber o
+    // que procurar. Aqui o valor sai com as casas que ele TEM.
+    // O mesmo lixo de ponto flutuante aparece aqui: 5 × 1,2345 dá
+    // 6.172499999999999, e a tela mostrava "R$ 6,172499999999999".
+    const casas = Math.min(casasDe(Math.round(a.valor * 1e6) / 1e6), 6);
+    const valor = a.o === 'pesagem'
+      ? (Number.isFinite(a.peso) ? `${fmtN(a.peso, 1)} kg` : 'peso ilegível')
+      : !Number.isFinite(a.valor) ? 'valor ilegível'
+      : casas > 2 ? `R$ ${fmtN(Math.round(a.valor * 1e6) / 1e6, casas)}`
+      : fmtRS(a.valor);
     const botao = a.o === 'lancamento'
       ? `<button type="button" class="btn-small cv-mil" data-cv-mil="${esc(a.id)}" data-cv-livro="${esc(a.livro)}">× 1.000${a.parcelas > 1 ? ` (${a.parcelas} parcelas)` : ''}</button>`
       : `<button type="button" class="btn-small" data-cv-abrir="${a.o}" data-cv-id="${esc(a.id)}">Abrir</button>`;

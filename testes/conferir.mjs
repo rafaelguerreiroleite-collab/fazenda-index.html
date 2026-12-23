@@ -73,9 +73,9 @@ export default async function () {
     items = [{ id: 'i1', name: 'Proteinado 30%', unit: 'kg' }, { id: 'i2', name: 'Sal mineral', unit: 'kg' }];
     moves = [
       // compra torta: o total não chega a R$ 100
-      { id: 'm1', itemId: 'i1', date: '2026-06-07', type: 'entrada', qty: 40, cost: 0.35, linkTrans: 't9' },
+      { id: 'm1', itemId: 'i1', date: '2026-06-07', type: 'entrada', qty: 40, unitCost: 0.35, linkTrans: 't9' },
       // compra CERTA de sal: preço unitário baixo de verdade, total alto
-      { id: 'm2', itemId: 'i2', date: '2026-06-08', type: 'entrada', qty: 500, cost: 3.5 },
+      { id: 'm2', itemId: 'i2', date: '2026-06-08', type: 'entrada', qty: 500, unitCost: 3.5 },
       // saída não tem valor: não entra na conferência
       { id: 'm3', itemId: 'i2', date: '2026-06-09', type: 'saida', qty: 30 }
     ];
@@ -89,6 +89,12 @@ export default async function () {
   t.secao('acha o que caiu na armadilha');
   const tem = txt => r.todas.some(l => l.quem.indexOf(txt) >= 0);
   t.conferir('o centavo de três casas aparece', tem('milho'), r.todas.map(l => l.quem).join(' | '));
+  // E aparece INTEIRO. "R$ 12,35" na coluna esconderia a terceira casa, que é
+  // justamente o que esta linha está acusando: o dono abriria a ficha sem
+  // saber o que procurar.
+  t.conferir('e a coluna do valor mostra R$ 12,345, não R$ 12,35 ou R$ 12,34',
+    /12,345/.test((r.todas.find(l => /milho/.test(l.quem)) || {}).valor || ''),
+    (r.todas.find(l => /milho/.test(l.quem)) || {}).valor || '(sem linha)');
   t.conferir('o lançamento de R$ 10,00 aparece', tem('vaqueiro'));
   t.conferir('o carnê aparece', r.todas.some(l => /Medicamentos/.test(l.quem)));
   t.conferir('a compra de estoque de R$ 14 no total aparece', tem('Proteinado 30%'));
@@ -226,6 +232,131 @@ export default async function () {
   t.conferir('e diz quantos registros conferiu, para não parecer que não olhou',
     /1 lançamento/.test(limpo) && /1 pesagem/.test(limpo), limpo.slice(0, 160));
   t.conferir('sem nenhuma linha de alarme', (await pagina.evaluate(LINHAS)).todas.length === 0);
+
+  // =======================================================================
+  // O QUE ESTA TELA ERA CEGA PARA VER
+  // =======================================================================
+  //
+  // MEDIDO NO APLICATIVO RODANDO, antes do conserto: uma fazenda com SEIS
+  // números impossíveis ao mesmo tempo devolvia UM achado só.
+  //
+  //   entrada de −R$ 5.000 .................. não aparecia
+  //   saída de −R$ 100 ...................... não aparecia
+  //   venda de animal por −R$ 2.000 ......... não aparecia
+  //   compra de estoque a −R$ 3,50/kg ....... não aparecia
+  //   compra de gado por −R$ 50.000 ......... não aparecia
+  //   pesagem de "4" kg guardada como texto . não aparecia
+  //   pesagem de 4 kg guardada como número .. ACHADA (a única)
+  //
+  // Duas causas. A peneira exigia `v > 0` ANTES de testar, e por isso jogava
+  // fora justamente o negativo e o zero. E o ramo da compra de estoque lia
+  // `m.cost`, campo que o aplicativo NUNCA grava (o campo é `unitCost`): o
+  // total dava sempre 0, 0 não passava na peneira, e o ramo inteiro era
+  // código morto — enquanto o texto de ajuda da própria tela prometia que a
+  // compra de estoque era conferida ali.
+  //
+  // A propriedade conferida não é a fórmula do suspeito: é que número que não
+  // pode existir numa fazenda apareça NESTA tela, que é a tela criada para
+  // achá-lo. E, do outro lado, que a fazenda certa continue dizendo que está
+  // tudo certo — tela que acusa sempre é tela que o dono desliga.
+  t.secao('números impossíveis: a tela tem de achar todos');
+
+  const cego = await pagina.evaluate(`(function () {
+    animals = [{ id: 'a1', ident: '101', cat: 'Boi', entryDate: '2026-06-01', entryWeight: 320,
+                 sold: true, soldDate: '2026-10-01', soldWeight: 480, soldPrice: -2000 }];
+    weighings = [{ id: 'w1', animalId: 'a1', date: '2026-06-01', weight: '4' },
+                 { id: 'w2', animalId: 'a1', date: '2026-07-01', weight: 4 }];
+    items = [{ id: 'i1', name: 'Sal mineral', unit: 'kg' }];
+    moves = [{ id: 'mv1', itemId: 'i1', date: '2026-09-01', type: 'entrada', qty: 100, unitCost: -3.5 }];
+    rebmov = [{ id: 'r1', tipo: 'compra', date: '2026-09-01', qtd: 10, valor: -50000 }];
+    bovT = [
+      { id: 'p1', date: '2026-10-01', type: 'entrada', amount: -5000, category: 'Venda de gado' },
+      { id: 'p2', date: '2026-10-02', type: 'saida', amount: -100, category: 'Ração' },
+      { id: 'p3', date: '2026-10-03', type: 'entrada', amount: 7000, category: 'Venda de gado' }
+    ];
+    avT = []; gerT = []; extraT = {}; atividades = [];
+    recomputarLivros(); renderConferir();
+    const a = valoresSuspeitos();
+    return { tipos: a.map(x => x.o), quem: a.map(x => x.quem).join(' || '),
+             tela: $('cv-resultado').textContent.replace(/\\s+/g, ' ') };
+  })()`);
+
+  const achou = tipo => cego.tipos.filter(x => x === tipo).length;
+  t.conferir('o lançamento de entrada negativo aparece', achou('lancamento') >= 1, cego.quem);
+  t.conferir('e o de saída negativo também (eram dois)', achou('lancamento') === 2, cego.tipos.join(','));
+  t.conferir('a venda de animal por valor negativo aparece', achou('animal') === 1, cego.quem);
+  t.conferir('a compra de estoque com preço negativo aparece', achou('move') === 1, cego.quem);
+  t.conferir('a compra de gado por valor negativo aparece', achou('rebmov') === 1, cego.quem);
+  t.conferir('as DUAS pesagens de 4 kg aparecem, a de número e a de texto',
+    achou('pesagem') === 2, cego.tipos.join(','));
+  // Não basta aparecer: o peso "4" guardado como texto É quatro quilos, e a
+  // tela tem de dizer 4,0 kg. Chamá-lo de ilegível mandaria o dono procurar
+  // um defeito de leitura onde o defeito é de digitação.
+  t.conferir('e as duas dizem 4,0 kg — nenhuma sai como "peso ilegível"',
+    (cego.quem.match(/4,0 kg/g) || []).length === 2 && !/peso ilegível/.test(cego.quem),
+    cego.quem);
+  t.conferir('nenhum dos seis ficou de fora', cego.tipos.length === 7,
+    `${cego.tipos.length} achados: ${cego.tipos.join(',')}`);
+  t.conferir('e o lançamento certo de R$ 7.000 NÃO foi acusado',
+    !/7\.000/.test(cego.quem + cego.tela), cego.tela.slice(0, 200));
+
+  // O ramo da compra de estoque era código morto; esta é a prova de que ele
+  // voltou a andar, com o sintoma clássico da casa decimal perdida.
+  t.secao('compra de estoque: o ramo que nunca disparava');
+
+  const compra = await pagina.evaluate(`(function () {
+    animals = []; weighings = []; rebmov = []; bovT = []; avT = []; gerT = [];
+    extraT = {}; atividades = [];
+    items = [{ id: 'i1', name: 'Sal mineral', unit: 'kg' }];
+    moves = [
+      { id: 'mv1', itemId: 'i1', date: '2026-09-01', type: 'entrada', qty: 10, unitCost: 0.35 },
+      { id: 'mv2', itemId: 'i1', date: '2026-09-02', type: 'entrada', qty: 5, unitCost: 1.2345 },
+      { id: 'mv3', itemId: 'i1', date: '2026-09-03', type: 'entrada', qty: 200, unitCost: 3.5 },
+      { id: 'mv4', itemId: 'i1', date: '2026-09-04', type: 'saida', qty: 20 },
+      // 100 × 1,15 dá 114.99999999999999 em JavaScript, com 14 casas. Compra
+      // perfeitamente normal, e a peneira "mais de duas casas" a acusaria de
+      // grave se o total não fosse arredondado para centavo antes de testar.
+      { id: 'mv5', itemId: 'i1', date: '2026-09-05', type: 'entrada', qty: 100, unitCost: 1.15 }
+    ];
+    recomputarLivros(); renderConferir();
+    const a = valoresSuspeitos();
+    const linhas = [...document.querySelectorAll('#cv-resultado .cv-linha')].map(l => ({
+      quem: l.querySelector('.cv-quem b').textContent,
+      valor: l.querySelector('.cv-valor').textContent
+    }));
+    return { n: a.length, quem: a.map(x => x.quem).join(' || '), linhas,
+             tela: $('cv-resultado').textContent.replace(/\\s+/g, ' ') };
+  })()`);
+
+  t.conferir('a compra de 10 kg a R$ 0,35 (total R$ 3,50) é achada',
+    /0,35/.test(compra.quem), compra.quem || '(nenhum achado)');
+  t.conferir('a compra a R$ 1,2345 o quilo é achada',
+    /1,2345/.test(compra.quem), compra.quem || '(nenhum achado)');
+  // Mostrar "R$ 1,23" esconderia exatamente o defeito que a tela aponta. A
+  // conferência olha a COLUNA DO VALOR, não o texto inteiro: o preço também
+  // aparece na descrição, e olhar a tela toda deixava passar o arredondamento
+  // da coluna.
+  const colunaDe = txt => {
+    const l = compra.linhas.find(x => x.quem.indexOf(txt) >= 0);
+    return l ? l.valor : '(linha não encontrada)';
+  };
+  // O TOTAL é dinheiro e tem duas casas: 5 × R$ 1,2345 são R$ 6,17 na conta
+  // do banco. Quem tem quatro casas é o PREÇO, e é ele que a descrição mostra
+  // inteiro — arredondar ali esconderia o defeito que a tela está apontando.
+  t.conferir('a descrição mostra o preço com as quatro casas',
+    /R\$ 1,2345/.test(colunaDe('1,2345') + ' ' + compra.quem), compra.quem);
+  t.conferir('o total sai como dinheiro, com duas casas',
+    /^R\$ ?6,17$/.test(colunaDe('1,2345').trim()), colunaDe('1,2345'));
+  t.conferir('e nenhuma coluna solta lixo de ponto flutuante (R$ 6,172499...)',
+    !compra.linhas.some(l => /\d{6,}/.test(l.valor)),
+    compra.linhas.map(l => l.valor).join(' | '));
+  t.conferir('a compra normal de 200 kg a R$ 3,50 NÃO é acusada',
+    !/200,00/.test(compra.quem), compra.quem);
+  t.conferir('e a saída de estoque, que não tem custo, também não',
+    compra.n === 2, `${compra.n} achados: ${compra.quem}`);
+  // Esta é a conferência que o lixo de ponto flutuante derruba.
+  t.conferir('a compra de 100 kg a R$ 1,15 (total R$ 115) NÃO é acusada',
+    !/100,00/.test(compra.quem), compra.quem);
 
   t.conferir('nenhum erro de JavaScript em todo o percurso',
     errosJS.length === 0, errosJS.join(' | '));

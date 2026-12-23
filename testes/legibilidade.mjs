@@ -38,7 +38,7 @@ const MONTAR = () => {
   avT = bovT.slice(0, 20).map((t, i) => Object.assign({}, t, { id: 'av' + i }));
   gerT = bovT.slice(0, 10).map((t, i) => Object.assign({}, t, { id: 'g' + i }));
   items = [{ id: 'i1', name: 'Vacina aftosa', un: 'dose', min: 10 }];
-  moves = [{ id: 'm1', itemId: 'i1', type: 'in', qty: 100, date: '2026-03-01', cost: 350 }];
+  moves = [{ id: 'm1', itemId: 'i1', type: 'in', qty: 100, date: '2026-03-01', unitCost: 350 }];
   settings.yield = 52;
   definirRegime('competencia');
   ['bfin-period', 'av-period', 'fz-period'].forEach(id => { $(id).value = 'this-year'; guardarPeriodo(id); });

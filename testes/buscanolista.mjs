@@ -39,8 +39,8 @@ const MONTAR = () => {
     { id: 'i3', name: 'Óleo diesel', unit: 'L' }
   ];
   moves = [
-    { id: 'm1', itemId: 'i1', type: 'entrada', qty: 200, date: '2026-06-01', cost: 800 },
-    { id: 'm2', itemId: 'i2', type: 'entrada', qty: 50, date: '2026-06-01', cost: 500 },
+    { id: 'm1', itemId: 'i1', type: 'entrada', qty: 200, date: '2026-06-01', unitCost: 800 },
+    { id: 'm2', itemId: 'i2', type: 'entrada', qty: 50, date: '2026-06-01', unitCost: 500 },
     // Saiu mais do que entrou: estoque negativo, que é erro de lançamento.
     { id: 'm3', itemId: 'i3', type: 'saida', qty: 40, date: '2026-06-02' }
   ];
