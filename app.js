@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 132;
+const VERSAO = 133;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -5362,7 +5362,8 @@ $('form-animal').addEventListener('submit', e => {
   // histórico, e entrava sem passar por trava nenhuma. Aqui a conferência é
   // pela faixa do bovino — na entrada quase nunca há pesagem anterior com que
   // comparar um ganho por dia.
-  const entradaPeso = parseNum($('an-entry-weight').value);
+  const entradaPeso = numeroDigitado('an-entry-weight', 'Peso de entrada', { oQue: 'os decimais' });
+  if (Number.isNaN(entradaPeso)) return;
   if (Number.isFinite(entradaPeso) && entradaPeso > 0) {
     const sus = pesagemSuspeita(ident, entradaPeso, null, null, 0);
     if (sus && !confirm(`⚠️ CONFIRA O PESO DE ENTRADA\n\n${sus}\n\nGravar assim mesmo?`)) {
@@ -5370,18 +5371,21 @@ $('form-animal').addEventListener('submit', e => {
       return;
     }
   }
-  const soldPriceRaw = parseNum($('an-sold-price').value);
+  const soldWeightLido = numeroDigitado('an-sold-weight', 'Peso da venda', { oQue: 'os decimais' });
+  if (sold && Number.isNaN(soldWeightLido)) return;
+  const soldPriceRaw = numeroDigitado('an-sold-price', 'Preço da venda');
+  if (sold && Number.isNaN(soldPriceRaw)) return;
   const data = {
     ident, cat: $('an-cat').value.trim(),
     raca: $('an-raca').value.trim() || null,
     entryDate: $('an-entry-date').value || null,
-    entryWeight: parseNum($('an-entry-weight').value) || null,
+    entryWeight: Number.isFinite(entradaPeso) ? entradaPeso : null,
     manejoData: $('an-manejo-data').value || null,
     manejoMedicamento: $('an-manejo-medicamento').value.trim() || null,
     notes: $('an-notes').value.trim(),
     sold,
     soldDate: sold ? ($('an-sold-date').value || todayISO()) : null,
-    soldWeight: sold ? (parseNum($('an-sold-weight').value) || null) : null,
+    soldWeight: sold && Number.isFinite(soldWeightLido) ? soldWeightLido : null,
     soldPrice: sold && Number.isFinite(soldPriceRaw) && soldPriceRaw > 0 ? soldPriceRaw : null,
     dead,
     deadDate: dead ? ($('an-dead-date').value || todayISO()) : null,
@@ -5457,8 +5461,10 @@ function openWeighing(animalId, w) {
 $('form-weighing').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('w-id').value, animalId = $('w-animal-id').value;
-  const date = $('w-date').value, weight = parseNum($('w-weight').value);
-  if (!date || !Number.isFinite(weight) || weight <= 0) return;
+  const date = $('w-date').value;
+  if (!date) { toast('Informe a data da pesagem'); focarCampo('w-date'); return; }
+  const weight = numeroDigitado('w-weight', 'Peso', { exige: true, oQue: 'os decimais' });
+  if (!Number.isFinite(weight)) return;
   const dupW = weighings.find(x => x.id !== id && x.animalId === animalId && x.date === date);
   if (dupW) {
     const an = animals.find(x => x.id === animalId);
@@ -5692,7 +5698,11 @@ $('form-transaction').addEventListener('submit', e => {
   const id = $('t-id').value, book = $('t-book').value;
   const amount = parseNum($('t-amount').value);
   const date = $('t-date').value;
-  if (!date || !Number.isFinite(amount) || amount <= 0) return;
+  if (!date) { toast('Informe a data do lançamento'); focarCampo('t-date'); return; }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    toast(`Valor: ${recadoDoValor(amount, 'da escolha entre Entrada e Saída')}`);
+    focarCampo('t-amount'); return;
+  }
   const data = {
     date, amount,
     type: document.querySelector('input[name="t-type"]:checked').value,
@@ -5950,10 +5960,70 @@ function sincronizarRebmov() {
 // a vírgula, troca o ponto, apaga e digita de novo, e o aviso não muda, porque
 // o que incomoda ele nem menciona. Mora numa função só porque são dois campos
 // com a mesma regra, e duas cópias de uma frase é como uma delas fica velha.
-const recadoDoValor = (v, ondeEstaOSentido) => !Number.isFinite(v)
-  ? 'Não entendi este valor — escreva os centavos com vírgula (ex: 1.250,50)'
-  : v < 0 ? `Valor negativo não entra — o sinal vem ${ondeEstaOSentido}`
-  : 'O valor não pode ser zero';
+// O recado da recusa mora numa casa só: o eco embaixo do campo e o aviso do
+// botão Salvar dizem a MESMA coisa. Duas explicações diferentes para a mesma
+// recusa é o dono tentando obedecer as duas.
+const recadoDoValor = (v, ondeEstaOSentido, oQue) => !Number.isFinite(v)
+  ? `Não entendi este valor — escreva ${oQue || 'os centavos'} com vírgula (ex: 1.250,50)`
+  : v < 0
+    ? (ondeEstaOSentido ? `Valor negativo não entra — o sinal vem ${ondeEstaOSentido}`
+                        : 'Número negativo não entra aqui')
+    : 'O valor não pode ser zero';
+
+// ===== CAMPO DE NÚMERO: NADA SAI DAQUI CALADO =====
+//
+// MEDIDO NO APLICATIVO RODANDO. Dois jeitos de errar, os dois sem uma palavra
+// na tela:
+//
+//   DESCARTE CALADO — digitar "32o" (com a letra o) no peso de entrada gravava
+//   o animal com entryWeight null e a tela dizia "Animal salvo". O mesmo com a
+//   CARÊNCIA do medicamento ("30 dias" virava nada — e é ela que diz se o boi
+//   pode ir para o abate) e com o custo da compra ("tres e meio" gravava a
+//   entrada de estoque SEM custo, e o custo médio do item passa a mentir).
+//
+//   RECUSA CALADA — digitar "-10" no peso da pesagem, ou "0" ou "12,5,5" na
+//   quantidade do movimento: nada era gravado, nenhum recado aparecia e a
+//   ficha continuava aberta e parada. O dono aperta Salvar de novo e nada
+//   muda, sem nunca saber por quê.
+//
+// `parseNum(campo) || null` é como o descarte calado nasce: ele não distingue
+// "o dono não preencheu" de "o dono preencheu e eu não entendi". Esta função
+// distingue, e é a única porta por onde número digitado entra no cadastro.
+//
+// Devolve: o número; null quando o campo está VAZIO de verdade; e NaN quando
+// tem texto que não vira número aceitável — e nesse caso já avisou na tela e
+// já pôs o foco no campo antes de devolver.
+function numeroDigitado(id, rotulo, opc) {
+  const o = opc || {};
+  const campo = $(id);
+  const bruto = campo ? String(campo.value || '').trim() : '';
+  if (!bruto) {
+    if (!o.exige) return null;
+    toast(`${rotulo}: informe o valor`);
+    focarCampo(id);
+    return NaN;
+  }
+  const v = parseNum(bruto);
+  if (!Number.isFinite(v) || v <= 0) {
+    // Campo de contagem (dias de carência, cabeças) não tem centavo: mandar
+    // "escreva os centavos com vírgula" ali é instrução que não cabe no campo.
+    const recado = !Number.isFinite(v) && o.inteiro
+      ? 'Não entendi este número — escreva só os algarismos (ex: 30)'
+      : recadoDoValor(v, o.sentido, o.oQue);
+    toast(`${rotulo}: ${recado}`);
+    focarCampo(id);
+    return NaN;
+  }
+  return o.inteiro ? Math.round(v) : v;
+}
+// Avisar sem levar o dedo até o campo é meio aviso: na tela do telefone a
+// ficha rola, e o campo recusado costuma estar fora da vista.
+function focarCampo(id) {
+  const e = $(id);
+  if (!e) return;
+  e.focus();
+  try { e.select(); } catch (_) {}
+}
 function mostrarValorCompra() {
   const el = $('rm-valor-lido'); if (!el) return;
   const bruto = $('rm-valor').value.trim();
@@ -5992,8 +6062,11 @@ $('form-rebmov').addEventListener('submit', e => {
   const date = $('rm-date').value;
   const qtd = Math.round(parseNum($('rm-qtd').value));
   if (!date || !Number.isFinite(qtd) || qtd <= 0) { toast('Informe a data e quantas cabeças'); return; }
-  const pesoMedio = parseNum($('rm-peso').value);
-  const valor = parseNum($('rm-valor').value);
+  const pesoMedio = numeroDigitado('rm-peso', 'Peso médio', { oQue: 'os decimais' });
+  if (Number.isNaN(pesoMedio)) return;
+  const valor = numeroDigitado('rm-valor', 'Valor',
+    { sentido: 'do tipo do movimento (compra entra, venda sai)' });
+  if (Number.isNaN(valor)) return;
   const temDinheiro = tipo === 'compra' || tipo === 'venda';
   // Saldo inicial é um retrato do começo: dois deles seriam duas fazendas
   // somadas, e o número ficaria o dobro sem nada na tela explicando.
@@ -6072,8 +6145,12 @@ $('form-item').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('i-id').value;
   const name = $('i-name').value.trim();
-  if (!name) return;
-  const data = { name, unit: $('i-unit').value, minQty: parseNum($('i-min').value) || null, carencia: Math.round(parseNum($('i-carencia').value)) || null, notes: $('i-notes').value.trim() };
+  if (!name) { toast('Informe o nome do item'); focarCampo('i-name'); return; }
+  const minQty = numeroDigitado('i-min', 'Estoque mínimo', { oQue: 'os decimais' });
+  if (Number.isNaN(minQty)) return;
+  const carencia = numeroDigitado('i-carencia', 'Carência', { inteiro: true });
+  if (Number.isNaN(carencia)) return;
+  const data = { name, unit: $('i-unit').value, minQty, carencia, notes: $('i-notes').value.trim() };
   let it;
   if (id) {
     it = items.find(x => x.id === id);
@@ -6334,14 +6411,17 @@ $('form-move').addEventListener('submit', e => {
   const id = $('m-id').value, itemId = $('m-item-id').value;
   const it = items.find(x => x.id === itemId);
   const type = document.querySelector('input[name="m-type"]:checked').value;
-  const date = $('m-date').value, qty = parseNum($('m-qty').value);
-  const unitCost = parseNum($('m-cost').value);
+  const date = $('m-date').value;
+  if (!date) { toast('Informe a data da movimentação'); focarCampo('m-date'); return; }
+  const qty = numeroDigitado('m-qty', 'Quantidade', { exige: true, oQue: 'os decimais' });
+  if (!Number.isFinite(qty)) return;
+  const unitCost = numeroDigitado('m-cost', `Custo por ${it ? it.unit : 'unidade'}`);
+  if (Number.isNaN(unitCost)) return;
   const postFin = $('m-postfin').checked;
   const aPrazo = $('m-prazo').checked;
   const venc = $('m-venc').value;
   const nParcM = aPrazo ? nParcelasDe('m-parcelas') : 1;
   const ritmoM = ritmoDe('m'), datasM = datasEscolhidas('m');
-  if (!date || !Number.isFinite(qty) || qty <= 0) return;
   if (type === 'entrada' && postFin && aPrazo && !venc) { toast('Informe o vencimento da compra a prazo'); return; }
   if (type === 'entrada' && postFin && aPrazo && nParcM > 1) {
     const erro = erroDasDatas(venc, nParcM, ritmoM, datasM);
