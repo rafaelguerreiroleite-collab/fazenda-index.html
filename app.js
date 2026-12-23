@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 131;
+const VERSAO = 132;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -154,8 +154,104 @@ function parseNum(txt) {
   }
   return /^-?\d*\.?\d*$/.test(s) ? parseFloat(s) : NaN;
 }
-// Mostra o número de volta no campo em português (2,5 em vez de 2.5)
-const numParaCampo = n => Number.isFinite(n) ? String(n).replace('.', ',') : '';
+// A casa única do "isto é um número?". Mora aqui, logo depois do parseNum,
+// porque o campo do formulário depende dela tanto quanto as somas.
+const numeroDe = v => {
+  if (Number.isFinite(v)) return v;
+  if (typeof v === 'string') {
+    const n = parseNum(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return NaN;
+};
+// Mostra o número de volta no campo em português (2,5 em vez de 2.5).
+//
+// MEDIDO NO APLICATIVO RODANDO, e este é o pior defeito da leva: aqui não é
+// número errado na tela, é DADO APAGADO, em silêncio, por quem só abriu a
+// ficha e salvou.
+//
+// Um animal com o peso de entrada guardado como texto ("320") abria a ficha
+// com o campo VAZIO. Salvar sem digitar nada gravava entryWeight = null E
+// APAGAVA DO HISTÓRICO a pesagem de entrada de 01/06 — weighings ia de duas
+// para uma, e some a balança que sustenta o GMD, a projeção de peso e o
+// valor do rebanho inteiro. Medido: campo "", depois entryWeight null,
+// pesagem w1 fora da lista.
+//
+// O mesmo acontecia com o peso e o preço da venda (a venda perdia os dois de
+// uma vez), com o mínimo do estoque e com a CARÊNCIA do medicamento, que é o
+// número que diz se o boi já pode ir para o abate.
+//
+// Por isso o campo lê pelo numeroDe: "320" volta 320 e o salvar devolve o
+// mesmo número. O que não é número nenhum continua saindo vazio — campo em
+// branco pede o valor; campo com zero afirma um.
+const numParaCampo = v => {
+  const n = numeroDe(v);
+  return Number.isFinite(n) ? String(n).replace('.', ',') : '';
+};
+// ===== QUANTO VALE UM LANÇAMENTO: UMA CASA SÓ =====
+//
+// MEDIDO NO APLICATIVO RODANDO. Quatro lançamentos — R$ 6.000 e R$ 4.000 de
+// entrada, R$ 1.500 e R$ 500 de saída a vencer —, com o valor do primeiro de
+// cada par guardado como TEXTO ("6000", "1500") em vez de número. No mesmo
+// segundo, nas mesmas telas:
+//
+//   Financeiro  SALDO DO PERÍODO  R$ 58.503.500,00
+//               ENTRADAS R$ —            SAÍDAS R$ —
+//               e as linhas da lista somando R$ 4.000 e R$ 500
+//   Fazenda     SALDO DO PERÍODO  R$ 58.503.500,00
+//   Fazenda     A pagar  R$ —   e logo abaixo  "2 conta(s) · 2 vencida(s) · R$ 0,00"
+//   Fazenda     Por natureza  "Receita 60.004.000 · Custeio 1.500.500"
+//   Fazenda     Por categoria  R$ 4.000,00  (a categoria somava SÓ o número)
+//   Conferir valores  nenhum achado
+//
+// A verdade era entradas R$ 10.000, saídas R$ 2.000, saldo R$ 8.000. O saldo
+// errou por um fator de 7.300 — e errou PARA MAIS, que é o lado que faz o dono
+// achar que tem dinheiro que não tem.
+//
+// A causa é o `+` do JavaScript: somar com texto CONCATENA. `0 + "6000"` dá
+// "06000", `"06000" + 4000` dá "060004000", e o `-` do saldo converte esse
+// texto de volta num número gigante. O fmtRS recusa texto e mostra "—", e é
+// por isso que o TODO mente enquanto cada PARTE se cala: nenhum número na tela
+// contradiz o outro em voz alta.
+//
+// O guarda `Number.isFinite(t.amount) ? t.amount : 0` já existia em NOVE
+// lugares deste arquivo e faltava em QUINZE. Conta escrita em dois lugares é
+// como uma delas passa a mentir sem ninguém descobrir qual — aqui foram nove
+// contra quinze, e as quinze venceram em todas as telas de dinheiro.
+//
+// Texto que é número de verdade é RECUPERADO pelo parseNum, que já é a casa
+// única de "texto vira dinheiro": "6000", "6.000,00" e "6,000.00" são o mesmo
+// dinheiro escrito de outro jeito, e descartar o valor perderia o lançamento.
+// O que não vira número nenhum devolve NaN: aparece como "—" na linha (zero
+// seria uma afirmação) e fica FORA das somas, declarado na tela.
+// O MESMO VALE PARA QUANTIDADE E PARA PRECO, e por isso a casa unica le um
+// VALOR, nao um campo: o estoque e o movimento do rebanho adoeciam igual.
+//
+// MEDIDO NO APLICATIVO RODANDO, no estoque: um item com entradas de 500 kg e
+// 300 kg e saidas de 120 kg e 80 kg mostra "600 kg" no cartao. Guardando a
+// entrada de 500 e a saida de 120 como TEXTO, o mesmo cartao passava a mostrar
+// "220 kg" — 380 kg de diferenca, sem nada na tela dizendo que dois movimentos
+// tinham ficado de fora. E 220 kg e um numero plausivel: ninguem desconfia
+// dele, e e por ele que se decide comprar sal de novo.
+//
+// E no movimento do rebanho: a linha "Compra · Boi | 01/09/2026 · R$ 50.000,00"
+// virava "Compra · Boi | 01/09/2026" — o valor simplesmente sumia da linha.
+// O numeroDe mora lá em cima, junto do parseNum: o campo do formulário
+// também depende dele, e ele precisa existir antes do numParaCampo.
+const valorDe = t => t ? numeroDe(t.amount) : NaN;
+// Soma que não mente: o ilegível fica de FORA do total em vez de concatenar
+// (inflava o saldo) ou virar NaN (apagava a tela inteira, e uma tela em branco
+// não diz por onde começar). Quem mostra o total conta quantos ficaram de fora.
+const somaValores = (arr, pega) => arr.reduce((s, x) => {
+  const v = valorDe(pega ? pega(x) : x);
+  return Number.isFinite(v) ? s + v : s;
+}, 0);
+const semValor = t => !Number.isFinite(valorDe(t));
+// Total que sai da conta não pode sair calado. Não dá para dizer QUANTO é — se
+// desse, estaria somado —, então diz quantos são e o que fazer com eles.
+const avisoSemValor = n => !n ? '' :
+  `<div class="bc-sem-valor mono">⚠ ${n} lançamento${n > 1 ? 's' : ''} com valor ilegível`
+  + `, fora desta conta — abr${n > 1 ? 'a cada um' : 'a-o'} na lista e digite o valor de novo</div>`;
 // Marcar o botão de rádio do registro que está sendo editado — sentido do
 // dinheiro, entrada ou saída do estoque. O valor vinha direto para dentro do
 // seletor, e um registro com o campo gravado torto (backup antigo, importação,
@@ -769,7 +865,7 @@ function findDupTrans(list, data, ignoreId) {
   return list.find(t => t.id !== ignoreId
     && t.date === data.date
     && t.type === data.type
-    && sameMoney(t.amount, data.amount)
+    && sameMoney(valorDe(t), valorDe(data))
     && (t.category || '') === (data.category || '')
   );
 }
@@ -782,7 +878,7 @@ function findDupCarne(list, data, total, ignoreGrupo) {
   list.forEach(t => {
     if (!t.grupo) return;
     const g = porGrupo.get(t.grupo) || { itens: [], soma: 0 };
-    g.itens.push(t); g.soma += t.amount;
+    g.itens.push(t); g.soma += valorDe(t);
     porGrupo.set(t.grupo, g);
   });
   for (const [grupo, g] of porGrupo) {
@@ -796,7 +892,28 @@ function findDupCarne(list, data, total, ignoreGrupo) {
 }
 
 // ===== Cálculos =====
-const wOf = aid => weighings.filter(w => w.animalId === aid).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+// O PESO TAMBÉM TEM UMA CASA SÓ, E É AQUI.
+//
+// MEDIDO NO APLICATIVO RODANDO: dois bois pesados em 01/06 e 01/10, com o
+// peso de uma das pesagens guardado como TEXTO. "Quanto vale o rebanho" caía
+// de R$ 12.368 para R$ 6.125, o cartão do Resumo de hoje de 36 @ para 18 @,
+// e — pior de tudo — a tela DECLARAVA a base errada: "1 animal ainda não foi
+// pesado e não entra nesta conta". O animal tinha sido pesado; o peso é que
+// não tinha sido lido. Base errada é pior do que base nenhuma, porque quem
+// confere na calculadora erra junto e confia.
+//
+// Normalizar aqui, e não nas 35 chamadas, é o que faz valor do rebanho, GMD,
+// projeção, gráfico, relatório e arquivo do contador concordarem: todos leem
+// a pesagem por esta porta. O registro são devolve o próprio objeto — a cópia
+// só nasce para o que veio torto, e assim a varredura de milhares de rebanhos
+// não paga por ela.
+const wOf = aid => weighings.filter(w => w.animalId === aid)
+  .map(w => Number.isFinite(w.weight) ? w : Object.assign({}, w, { weight: numeroDe(w.weight) }))
+  .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+// Peso e preço do próprio cadastro do animal passam pela mesma régua.
+const pesoVendaDe = a => a ? numeroDe(a.soldWeight) : NaN;
+const precoVendaDe = a => a ? numeroDe(a.soldPrice) : NaN;
+const pesoEntradaDe = a => a ? numeroDe(a.entryWeight) : NaN;
 
 // Quem está no rebanho de verdade: nem vendido, nem morto. Um único lugar
 // decide isso, porque contagem, peso médio, arrobas, GMD médio e busca por
@@ -1037,11 +1154,11 @@ function saldoRebanho() {
 // nasce da venda do animal e da compra de estoque. lock: 'rebanho' marca que a
 // origem é outra tela — editar por lá avisaria para voltar aqui.
 function syncCompraTrans(m) {
-  const temValor = Number.isFinite(m.valor) && m.valor > 0;
+  const temValor = Number.isFinite(numeroDe(m.valor)) && numeroDe(m.valor) > 0;
   if (temValor && m.postFin) {
     const cabecas = cabecasDe(m);
     const dados = { date: m.date, type: m.tipo === 'venda' ? 'entrada' : 'saida',
-      amount: m.valor, category: m.tipo === 'venda' ? 'Venda de gado' : 'Compra de gado (engorda)',
+      amount: numeroDe(m.valor), category: m.tipo === 'venda' ? 'Venda de gado' : 'Compra de gado (engorda)',
       notes: `${REB_TIPOS[m.tipo].nome} · ${cabecas} cabeça(s)` + (m.notes ? ' · ' + m.notes : ''),
       lock: 'rebanho' };
     if (m.linkTrans) {
@@ -1049,7 +1166,7 @@ function syncCompraTrans(m) {
       if (t) { Object.assign(t, dados); upsert('bovtrans', t); return; }
     }
     const dup = findDupTrans(bovT, dados, null);
-    if (dup && !askDuplicate(`Já existe um lançamento de ${fmtRS(dados.amount)} em ${fmtBRfull(dados.date)}${dup.notes ? `\nDescrição: ${dup.notes}` : ''}.\n\nO movimento do rebanho será registrado de qualquer forma.`)) {
+    if (dup && !askDuplicate(`Já existe um lançamento de ${fmtRS(valorDe(dados))} em ${fmtBRfull(dados.date)}${dup.notes ? `\nDescrição: ${dup.notes}` : ''}.\n\nO movimento do rebanho será registrado de qualquer forma.`)) {
       m.linkTrans = null;
       return;
     }
@@ -1704,11 +1821,21 @@ function gmdPorMes(lista) {
 
 const movesOf = iid => moves.filter(m => m.itemId === iid).sort((a, b) => a.date < b.date ? 1 : -1);
 // Quantidade que não é número (registro gravado torto por outro aparelho ou
-// por versão antiga) fica de fora da soma, como já acontece com o custo
-// unitário: um registro estragado tirava o saldo do item inteiro de circulação,
-// porque NaN contamina toda soma que encosta nele.
+// por versão antiga) fica de fora da soma: um registro estragado tirava o saldo
+// do item inteiro de circulação, porque NaN contamina toda soma que encosta
+// nele.
+//
+// Mas "500" não é registro estragado: é o mesmo 500 escrito como texto, e
+// descartá-lo era inventar um saldo. MEDIDO: entradas de 500 e 300 kg, saídas
+// de 120 e 80 kg mostram 600 kg; com a entrada de 500 e a saída de 120 como
+// texto, o cartão passava a dizer 220 kg. Agora o numeroDe recupera o que é
+// número, e só o que não é número nenhum fica de fora — contado, e declarado
+// no cartão do estoque.
 const qtyOf = iid => moves.filter(m => m.itemId === iid)
-  .reduce((s, m) => Number.isFinite(m.qty) ? s + (m.type === 'entrada' ? m.qty : -m.qty) : s, 0);
+  .reduce((s, m) => { const q = numeroDe(m.qty); return Number.isFinite(q) ? s + (m.type === 'entrada' ? q : -q) : s; }, 0);
+// Quantos movimentos deste item o aplicativo não conseguiu ler. Sai daqui para
+// que o aviso não possa discordar do saldo que ele explica.
+const semQtdOf = iid => moves.filter(m => m.itemId === iid && !Number.isFinite(numeroDe(m.qty))).length;
 // CUSTO MÉDIO DO QUE ESTÁ EM ESTOQUE — média MÓVEL, e não a média de tudo o
 // que já se comprou na vida.
 //
@@ -1729,7 +1856,7 @@ const qtyOf = iid => moves.filter(m => m.itemId === iid)
 // Item que nunca teve preço nenhum segue devolvendo nada — custo que ninguém
 // informou não se inventa.
 function avgCostOf(iid) {
-  const lista = moves.filter(m => m.itemId === iid && Number.isFinite(m.qty))
+  const lista = moves.filter(m => m.itemId === iid && Number.isFinite(numeroDe(m.qty)))
     .sort((a, b) => String(a.date).localeCompare(String(b.date))
       || String(a.id).localeCompare(String(b.id)));
   // MIGALHA DE PONTO FLUTUANTE NÃO É SALDO.
@@ -1753,13 +1880,19 @@ function avgCostOf(iid) {
   // O limite acompanha a escala dos lançamentos em vez de ser um número
   // cravado: nada abaixo de um trilionésimo do maior movimento é saldo, e
   // qualquer quantidade que alguém digite está muito acima disso.
-  const escala = lista.reduce((s, m) => Math.max(s, Math.abs(m.qty)), 0);
+  const escala = lista.reduce((s, m) => { const q = numeroDe(m.qty); return Number.isFinite(q) ? Math.max(s, Math.abs(q)) : s; }, 0);
   const NADA = Math.max(1e-9, escala * 1e-12);
   let qtd = 0, valor = 0, viuPreco = false;
   for (const m of lista) {
+    // Quantidade ilegível não entra na conta do custo médio: somar NaN aqui
+    // apagava o custo do item inteiro, e é o custo que multiplica o saldo na
+    // avaliação do estoque e vira custo de produção no relatório.
+    const q = numeroDe(m.qty);
+    if (!Number.isFinite(q)) continue;
+    const preco = numeroDe(m.unitCost);
     if (m.type === 'entrada') {
-      const temPreco = Number.isFinite(m.unitCost) && m.unitCost > 0;
-      if (temPreco) { viuPreco = true; qtd += m.qty; valor += m.qty * m.unitCost; continue; }
+      const temPreco = Number.isFinite(preco) && preco > 0;
+      if (temPreco) { viuPreco = true; qtd += q; valor += q * preco; continue; }
       // Entrada SEM preço: custo desconhecido. Entra pela média do momento, que
       // é a melhor hipótese e não mexe no resultado. Mas quando ainda não há
       // média nenhuma — ela é a primeira — não entra na base de custo: tratá-la
@@ -1767,11 +1900,11 @@ function avgCostOf(iid) {
       // varredura por propriedades pegou isso também, com R$ 12 numa faixa que
       // começava em R$ 21. O saldo continua contando essa quantidade; o que ela
       // não faz é inventar um custo que ninguém informou.
-      if (qtd > NADA) { const media = valor / qtd; qtd += m.qty; valor += m.qty * media; }
+      if (qtd > NADA) { const media = valor / qtd; qtd += q; valor += q * media; }
     } else {
       const media = qtd > NADA ? valor / qtd : 0;
-      const sai = Math.min(m.qty, Math.max(qtd, 0));
-      qtd -= m.qty; valor -= sai * media;
+      const sai = Math.min(q, Math.max(qtd, 0));
+      qtd -= q; valor -= sai * media;
       // Saiu mais do que entrou: não há estoque que um valor represente. A tela
       // já acusa o saldo negativo em vermelho; aqui a conta do custo volta ao
       // zero, QUANTIDADE E VALOR.
@@ -1791,8 +1924,8 @@ function avgCostOf(iid) {
   // não "sem preço de compra".
   if (qtd > NADA) return valor / qtd;
   const ultima = lista.filter(m => m.type === 'entrada'
-    && Number.isFinite(m.unitCost) && m.unitCost > 0).pop();
-  return ultima ? ultima.unitCost : null;
+    && Number.isFinite(numeroDe(m.unitCost)) && numeroDe(m.unitCost) > 0).pop();
+  return ultima ? numeroDe(ultima.unitCost) : null;
 }
 
 // Além dos períodos móveis, o filtro aceita um mês ("2026-03") ou um ano
@@ -1945,7 +2078,7 @@ function categoriasEmUso() {
     const g = uso[k] || (uso[k] = { chave: k, grafias: {}, n: 0, total: 0 });
     g.grafias[nome] = (g.grafias[nome] || 0) + 1;
     g.n++;
-    g.total += Number.isFinite(t.amount) ? t.amount : 0;
+    g.total += Number.isFinite(valorDe(t)) ? valorDe(t) : 0;
   }));
   return uso;
 }
@@ -1983,7 +2116,7 @@ function agruparPorCategoria(lista) {
     const nome = t.category || 'Sem categoria';
     const k = t.type + '|' + chaveCategoria(nome);
     const g = grupos[k] || (grupos[k] = { tipo: t.type, total: 0, n: 0, grafias: {} });
-    g.total += Number.isFinite(t.amount) ? t.amount : 0;
+    g.total += Number.isFinite(valorDe(t)) ? valorDe(t) : 0;
     g.n++;
     g.grafias[nome] = (g.grafias[nome] || 0) + 1;
   });
@@ -2015,8 +2148,8 @@ function textoDoLancamento(t, livro) {
     // valor ARREDONDADO, e ela mentia: procurar "1235" trazia um lançamento de
     // R$ 1.234,50 — e, como a busca muda o saldo, um total com um lançamento
     // que a pessoa não pediu é um número errado na cabeça dela.
-    fmtRS(t.amount), String(t.amount),
-    Number.isFinite(t.amount) ? t.amount.toFixed(2).replace('.', ',') : '',
+    fmtRS(valorDe(t)), String(t.amount),
+    Number.isFinite(valorDe(t)) ? valorDe(t).toFixed(2).replace('.', ',') : '',
     fmtBRfull(t.date), t.venc ? fmtBRfull(t.venc) : '', t.pagoEm ? fmtBRfull(t.pagoEm) : '',
     ehCarne(t) ? `${t.parcela}/${t.parcelas}` : '',
     t.type === 'entrada' ? 'entrada receita' : 'saida gasto despesa custo',
@@ -2108,7 +2241,7 @@ const rotuloBusca = (termo, n) => !termo ? ''
 // sem explicação é pior que nenhum total.
 function avisoDaBusca(escondidos, id) {
   if (!escondidos.length) return '';
-  const soma = escondidos.reduce((s, t) => s + t.amount, 0);
+  const soma = somaValores(escondidos);
   return `<button type="button" class="fora-periodo" data-limpar-busca="${id}">
     <span class="fp-texto mono">+ ${escondidos.length} lançamento${escondidos.length > 1 ? 's' : ''} fora da busca · ${fmtRS(soma)}</span>
     <span class="fp-acao mono">Limpar busca</span>
@@ -2123,7 +2256,7 @@ function avisoDaBusca(escondidos, id) {
 function avisoForaDoPeriodo(fora, seletor) {
   if (!fora.length) return '';
   const hoje = todayISO();
-  const soma = fora.reduce((s, t) => s + t.amount, 0);
+  const soma = somaValores(fora);
   const futuros = fora.filter(t => t.quando > hoje).length;
   const quantos = `${fora.length} lançamento${fora.length > 1 ? 's' : ''}`;
   const onde = futuros === fora.length ? 'com data futura'
@@ -2792,12 +2925,12 @@ const vendidoDeVerdade = a => a.sold && !a.dead;
 // Só entra na conta a venda que tem PESO e PREÇO. Sem o peso não há arroba;
 // sem o preço não há valor. Quantas ficaram de fora é dito na tela, senão a
 // média pareceria valer para todas.
-const temPrecoEPeso = a => Number.isFinite(a.soldPrice) && a.soldPrice > 0
-  && Number.isFinite(a.soldWeight) && a.soldWeight > 0;
+const temPrecoEPeso = a => Number.isFinite(precoVendaDe(a)) && precoVendaDe(a) > 0
+  && Number.isFinite(pesoVendaDe(a)) && pesoVendaDe(a) > 0;
 function arrobaDoAnimal(a, rend) {
   if (!temPrecoEPeso(a)) return null;
-  const arr = arrobasDe(a.soldWeight, rend == null ? rendDaVenda() : rend);
-  return arr > 0 ? a.soldPrice / arr : null;
+  const arr = arrobasDe(pesoVendaDe(a), rend == null ? rendDaVenda() : rend);
+  return arr > 0 ? precoVendaDe(a) / arr : null;
 }
 // O rendimento entra por fora quando quem pergunta usa outro.
 //
@@ -2818,8 +2951,8 @@ function precoArrobaVenda(lista, rendForcado) {
   // boi de 20@ vendido a R$ 300 e um de 10@ a R$ 360, a média simples daria
   // R$ 330 e o que entrou no bolso foi R$ 320 por arroba. O número errado é o
   // que parece mais justo, e é por isso que engana.
-  const arrobas = naConta.reduce((s, a) => s + arrobasDe(a.soldWeight, rend), 0);
-  const total = naConta.reduce((s, a) => s + a.soldPrice, 0);
+  const arrobas = naConta.reduce((s, a) => s + arrobasDe(pesoVendaDe(a), rend), 0);
+  const total = naConta.reduce((s, a) => s + precoVendaDe(a), 0);
   return {
     rend, n: naConta.length, foraDaConta: vendidos.length - naConta.length,
     arrobas, total, porArroba: arrobas > 0 ? total / arrobas : null
@@ -2852,14 +2985,14 @@ function precoArrobaVenda(lista, rendForcado) {
 // do mesmo vínculo escritas à mão é como uma delas passa a discordar das outras
 // dentro da mesma tela.
 function lancamentoDaVenda(a) {
-  if (!a || !vendidoDeVerdade(a) || !(Number.isFinite(a.soldPrice) && a.soldPrice > 0)) return null;
+  if (!a || !vendidoDeVerdade(a) || !(Number.isFinite(precoVendaDe(a)) && precoVendaDe(a) > 0)) return null;
   const t = a.linkTrans ? bovT.find(x => x.id === a.linkTrans) : null;
   if (!t) return { t: null, estado: 'sem' };
-  const valor = Number.isFinite(t.amount) ? t.amount : 0;
+  const valor = Number.isFinite(valorDe(t)) ? valorDe(t) : 0;
   // Meio centavo de folga: o valor sai do MESMO campo nos dois lados, mas
   // comparar dinheiro com !== transforma farelo de arredondamento em
   // divergência inventada — e alarme que toca sozinho é alarme que ninguém lê.
-  return { t, valor, estado: Math.abs(valor - a.soldPrice) >= 0.005 ? 'difere' : 'ok' };
+  return { t, valor, estado: Math.abs(valor - precoVendaDe(a)) >= 0.005 ? 'difere' : 'ok' };
 }
 // A CONCILIAÇÃO É DOS DOIS LADOS, E NÃO UM CARIMBO POR VÍNCULO.
 //
@@ -2889,20 +3022,20 @@ function conciliacaoDasVendas(lista) {
     // vendido e não morto, com o preço que tiver), e não pela regra do vínculo:
     // a ressalva cita esse número, e citar um número diferente do que está no
     // cartão logo acima seria a mentira que ela existe para evitar.
-    if (vendidoDeVerdade(a) && Number.isFinite(a.soldPrice)) c.total += a.soldPrice;
+    if (vendidoDeVerdade(a) && Number.isFinite(precoVendaDe(a))) c.total += precoVendaDe(a);
     const L = lancamentoDaVenda(a);
     if (!L) return;
     c.n++;
-    if (L.estado === 'sem') { c.semLanc++; c.valorSemLanc += a.soldPrice; return; }
-    if (L.estado === 'difere') { c.divergentes++; c.valorTela += a.soldPrice; c.valorLanc += L.valor; }
+    if (L.estado === 'sem') { c.semLanc++; c.valorSemLanc += precoVendaDe(a); return; }
+    if (L.estado === 'difere') { c.divergentes++; c.valorTela += precoVendaDe(a); c.valorLanc += L.valor; }
     const antes = porLanc.get(L.t.id) || 0;
     // A partir do SEGUNDO animal, o mesmo dinheiro está sendo somado de novo
     // deste lado e continua uma vez só do outro.
-    if (antes > 0) { c.repetidos++; c.valorRepetido += a.soldPrice; c.compartilhados.add(L.t.id); }
+    if (antes > 0) { c.repetidos++; c.valorRepetido += precoVendaDe(a); c.compartilhados.add(L.t.id); }
     porLanc.set(L.t.id, antes + 1);
   });
   vendasLancadas().forEach(t => {
-    const v = Number.isFinite(t.amount) ? t.amount : 0;
+    const v = Number.isFinite(valorDe(t)) ? valorDe(t) : 0;
     // Lançamento virado para saída à mão conta negativo: é assim que ele entra
     // no saldo do Financeiro, e a diferença tem de enxergar o mesmo que a tela.
     c.noLivro += t.type === 'saida' ? -v : v;
@@ -2961,7 +3094,7 @@ function ressalvasDaConciliacao(c) {
 }
 function renderVendidas() {
   const sold = animals.filter(a => a.sold && !a.dead).sort((a, b) => (b.soldDate || '').localeCompare(a.soldDate || ''));
-  const totalRevenue = sold.reduce((s, a) => s + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0);
+  const totalRevenue = sold.reduce((s, a) => s + (Number.isFinite(precoVendaDe(a)) ? precoVendaDe(a) : 0), 0);
   const pa = precoArrobaVenda();
   $('vendidas-stats').innerHTML = `
     <div class="stat-card"><div class="stat-value">${sold.length}</div><div class="stat-label">Vendidos</div></div>
@@ -3002,9 +3135,9 @@ function renderVendidas() {
     // é desconhecido e os 390 são de 97 dias antes — pelo GMD do próprio
     // aplicativo o animal saiu perto dos 480. A ficha do animal já declarava
     // ("Peso medido na balança de ..."), a lista não.
-    const pesoDaVenda = Number.isFinite(a.soldWeight) && a.soldWeight > 0;
+    const pesoDaVenda = Number.isFinite(pesoVendaDe(a)) && pesoVendaDe(a) > 0;
     const ultimaPes = ws.length ? ws[ws.length - 1] : null;
-    const w = pesoDaVenda ? a.soldWeight : (ultimaPes ? ultimaPes.weight : null);
+    const w = pesoDaVenda ? pesoVendaDe(a) : (ultimaPes ? ultimaPes.weight : null);
     const baseDoPeso = pesoDaVenda || !ultimaPes ? ''
       : ` · peso da balança de ${fmtBR(ultimaPes.date)}, não da venda`;
     // A nota em cima diz QUANTAS vendas estão fora de linha com o Financeiro;
@@ -3031,7 +3164,7 @@ function renderVendidas() {
       </div>
       <div class="item-side">
         <div class="value">${w != null ? fmtN(w, 0) + ' kg' : '—'}</div>
-        <div class="aux">${Number.isFinite(a.soldPrice) ? fmtRS(a.soldPrice) : ''}${
+        <div class="aux">${Number.isFinite(precoVendaDe(a)) ? fmtRS(precoVendaDe(a)) : ''}${
           arrobaDoAnimal(a) != null ? ' · ' + fmtRS(arrobaDoAnimal(a)) + '/@' : ''}</div>
       </div>
     </div>`;
@@ -3424,8 +3557,8 @@ function renderAnimalDetail() {
           ? `<div class="car-aviso mono">⚠ EM CARÊNCIA — ${esc(c.item.name)}, ${c.dias} dias. Libera em ${fmtBR(c.liberadoEm)} (faltam ${c.faltam}).</div>`
           : `<div class="car-ok mono">✓ Carência de ${esc(c.item.name)} cumprida em ${fmtBR(c.liberadoEm)}.</div>`; })()}
       ${vendidoDeVerdade(a) ? `<div class="meta">Vendido${a.soldDate ? ' em ' + fmtBR(a.soldDate) : ''}${
-        Number.isFinite(a.soldWeight) ? ' · ' + fmtN(a.soldWeight, 0) + ' kg' : ''}${
-        Number.isFinite(a.soldPrice) ? ' · ' + fmtRS(a.soldPrice) : ''}${
+        Number.isFinite(pesoVendaDe(a)) ? ' · ' + fmtN(pesoVendaDe(a), 0) + ' kg' : ''}${
+        Number.isFinite(precoVendaDe(a)) ? ' · ' + fmtRS(precoVendaDe(a)) : ''}${
         arrobaDoAnimal(a) != null ? ' · <b>' + fmtRS(arrobaDoAnimal(a)) + ' por @</b>' : ''}</div>` : ''}
       <div class="metrics">
         <div class="metric"><div class="lbl">${est && est.projetou ? 'Peso hoje (est.)' : 'Peso atual'}</div><div class="val">${est ? fmtN(est.peso, 0) + ' kg' : '—'}</div></div>
@@ -3513,10 +3646,15 @@ function renderEstoque() {
   $('stock-list').innerHTML = sorted.map(it => {
     const q = qtyOf(it.id); const ac = avgCostOf(it.id);
     const low = Number.isFinite(it.minQty) && it.minQty > 0 && q <= it.minQty;
+    // Movimento cuja quantidade o aplicativo não consegue ler fica de fora do
+    // saldo — e saldo com movimento faltando é um número plausível e errado,
+    // que é o pior dos dois. MEDIDO: 600 kg viravam 220 kg sem nada na tela.
+    const semQ = semQtdOf(it.id);
     return `<div class="list-item" data-item="${it.id}">
       <div class="item-main">
         <div class="item-title">${nomeItem(it) ? esc(it.name) : '<span class="sem-identificacao">sem nome</span>'}</div>
         <div class="item-subtitle">${ac != null ? 'custo médio ' + fmtRS(ac) + '/' + esc(it.unit) : 'sem custo registrado'}${Number.isFinite(it.carencia) && it.carencia > 0 ? ' · carência ' + fmtN(it.carencia, 0) + 'd' : ''}</div>
+        ${semQ ? `<div class="item-anexo estoque-erro">⚠ ${semQ} movimento${semQ > 1 ? 's' : ''} com quantidade ilegível, fora deste saldo</div>` : ''}
       </div>
       <div class="item-side">
         <div class="value${q < 0 ? ' qtd-neg' : ''}">${fmtN(q, q % 1 ? 2 : 0)} ${esc(it.unit)}</div>
@@ -3538,7 +3676,7 @@ function renderStockDetail() {
   if (!it) { detailItem = null; render(); return; }
   const q = qtyOf(it.id); const ac = avgCostOf(it.id);
   const mv = movesOf(it.id);
-  const spent30 = moves.filter(m => m.itemId === it.id && m.type === 'saida' && daysBetween(m.date, todayISO()) <= 30).reduce((s, m) => s + m.qty, 0);
+  const spent30 = moves.filter(m => m.itemId === it.id && m.type === 'saida' && daysBetween(m.date, todayISO()) <= 30).reduce((s, m) => { const q = numeroDe(m.qty); return Number.isFinite(q) ? s + q : s; }, 0);
   $('stock-header').innerHTML = `
     <div class="animal-header">
       <div class="hrow">
@@ -3556,8 +3694,8 @@ function renderStockDetail() {
   const rows = mv.map(m => `<div class="wt-row" data-move="${m.id}">
       <span class="date">${fmtBR(m.date)}</span>
       <span><span class="chip ${m.type}">${m.type === 'entrada' ? 'Entr.' : 'Saída'}</span></span>
-      <span class="weight">${fmtN(m.qty, m.qty % 1 ? 2 : 0)}</span>
-      <span class="gmd">${m.type === 'entrada' && Number.isFinite(m.unitCost) ? fmtRS(m.qty * m.unitCost) : ''}</span>
+      <span class="weight">${fmtN(numeroDe(m.qty), numeroDe(m.qty) % 1 ? 2 : 0)}</span>
+      <span class="gmd">${m.type === 'entrada' && Number.isFinite(numeroDe(m.unitCost)) ? fmtRS(numeroDe(m.qty) * numeroDe(m.unitCost)) : ''}</span>
     </div>`).join('');
   $('stock-moves').innerHTML = `<div class="wt-header"><span>Data</span><span>Tipo</span><span>Qtd</span><span style="text-align:right">Total</span></div>` + (rows || '<div class="chart-empty">Sem movimentações</div>');
 }
@@ -3725,7 +3863,7 @@ function renderAReceber(book, el) {
   const contas = contasAReceber(arrLivro(book));
   if (!contas.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = '';
-  const soma = c => c.reduce((s, t) => s + t.amount, 0);
+  const soma = c => somaValores(c);
   const atrasadas = contas.filter(t => t.dias < 0);
   const uR = urgenciaDe(contas, t => t.dias);
   el.innerHTML = dobravel('areceber-' + book,
@@ -3743,7 +3881,7 @@ function renderAReceber(book, el) {
           <span class="cat">${marcaAnexo(t)}${esc(t.category || 'Sem categoria')}${rotuloParcela(t)}${t.notes ? ' · ' + esc(t.notes) : ''}</span>
           <span class="quando mono">${fmtBR(t.venc)} · ${quando}</span>
         </div>
-        <span class="ap-valor ar-valor">${fmtRS(t.amount)}</span>
+        <span class="ap-valor ar-valor">${fmtRS(valorDe(t))}</span>
         <button type="button" class="ap-pagar ar-receber" data-pagar="${t.id}" data-livro="${book}">Recebi</button>
       </div>`;
     }).join('') + DICA_SALDO(regimeAtual()) + DICA_ABRIR);
@@ -3754,7 +3892,7 @@ function renderAPagar(book) {
   const contas = contasAPagar(arrLivro(book));
   if (!contas.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
   el.style.display = '';
-  const soma = c => c.reduce((s, t) => s + t.amount, 0);
+  const soma = c => somaValores(c);
   const vencidas = contas.filter(t => t.dias < 0);
   const uP = urgenciaDe(contas, t => t.dias);
   const total = soma(contas);
@@ -3776,7 +3914,7 @@ function renderAPagar(book) {
           <span class="cat">${marcaAnexo(t)}${esc(t.category || 'Sem categoria')}${rotuloParcela(t)}${t.notes ? ' · ' + esc(t.notes) : ''}</span>
           <span class="quando mono">${fmtBR(t.venc)} · ${quando}</span>
         </div>
-        <span class="ap-valor">${fmtRS(t.amount)}</span>
+        <span class="ap-valor">${fmtRS(valorDe(t))}</span>
         <button type="button" class="ap-pagar" data-pagar="${t.id}" data-livro="${book}">Pagar</button>
       </div>`;
     }).join('')}${DICA_SALDO(regimeAtual())}${DICA_ABRIR}`);
@@ -3791,7 +3929,7 @@ function renderLembrete() {
     .sort((a, b) => String(a.t.venc).localeCompare(String(b.t.venc)));
   if (!todas.length || LS.g('fjs-lembrete-visto', '') === todayISO()) { el.hidden = true; return; }
   const u = urgenciaDe(todas, x => x.t.dias);
-  const soma = todas.reduce((s, x) => s + x.t.amount, 0);
+  const soma = somaValores(todas, x => x.t);
   const p = todas[0].t;
   el.className = 'lembrete' + (u.alerta ? ' urgente' : '');
   // A manchete diz o que é mais urgente, e não esconde o resto: havendo
@@ -3803,7 +3941,7 @@ function renderLembrete() {
     : 'Vence em breve';
   el.innerHTML = `<div class="lb-texto">
       <b>${titulo}</b>
-      <span class="mono">${todas.length > 1 ? `${todas.length} contas · ${fmtRS(soma)}` : `${esc(p.category || 'Conta')} · ${fmtRS(p.amount)} · ${fmtBR(p.venc)}`}</span>
+      <span class="mono">${todas.length > 1 ? `${todas.length} contas · ${fmtRS(soma)}` : `${esc(p.category || 'Conta')} · ${fmtRS(valorDe(p))} · ${fmtBR(p.venc)}`}</span>
     </div>
     <button type="button" class="lb-ver" id="lb-ver">Ver</button>
     <button type="button" class="lb-fechar" id="lb-fechar" aria-label="Dispensar por hoje">×</button>`;
@@ -3851,7 +3989,7 @@ document.addEventListener('click', e => {
   // gasto no mês errado, e ninguém veria de onde veio.
   const ehRec = t.type === 'entrada';
   if (!confirm(`Marcar como ${ehRec ? 'RECEBIDO' : 'PAGO'} em ${fmtBRfull(todayISO())}?\n\n`
-    + `${t.category || 'Lançamento'}${rotuloParcela(t)} · ${fmtRS(t.amount)}\n`
+    + `${t.category || 'Lançamento'}${rotuloParcela(t)} · ${fmtRS(valorDe(t))}\n`
     + `${ehRec ? 'Previsto para' : 'Vencimento'} ${fmtBRfull(t.venc)}\n\n`
     + `Se ${ehRec ? 'recebeu' : 'pagou'} em outro dia, abra o lançamento e corrija a data.`)) return;
   t.pago = true; t.pagoEm = todayISO();
@@ -3915,14 +4053,14 @@ function notaDoRegime(idNota, regime, lista) {
   const el = $(idNota);
   if (!el) return;
   const aberto = lista.filter(emAberto);
-  const soma = aberto.reduce((s, t) => s + t.amount, 0);
+  const soma = somaValores(aberto);
   if (regime === 'vencimento') {
     // Aqui nada fica de fora — o que interessa é o CONTRÁRIO do caixa: quanto
     // ainda está agendado para os meses que vêm. Sem esse número, quem abre
     // outubro vê o mês e não sabe se ele é o único que tem conta marcada.
     const hoje = todayISO();
     const futuras = aberto.filter(t => t.venc > hoje);
-    const somaFut = futuras.reduce((s, t) => s + t.amount, 0);
+    const somaFut = somaValores(futuras);
     el.innerHTML = 'Pela data de vencimento — cada parcela cai no mês em que vence.'
       + (futuras.length ? ` <b>${futuras.length} conta(s) já agendada(s) para depois de hoje (${fmtRS(somaFut)}).</b>` : '');
     return;
@@ -3993,7 +4131,7 @@ function resumoFazenda(period, regime, termo, livros) {
     .filter(t => casaBusca(t, termo, nome))
     .map(t => ({ t, livro: nome }));
   const tudo = noEscopo.flatMap(b => doLivro(arrLivro(b), NOME_LIVRO[b]));
-  const soma = (arr, tipo) => arr.filter(x => x.t.type === tipo).reduce((s, x) => s + x.t.amount, 0);
+  const soma = (arr, tipo) => somaValores(arr.filter(x => x.t.type === tipo), x => x.t);
   const receitas = soma(tudo, 'entrada'), custos = soma(tudo, 'saida');
   const atividades = noEscopo.map(b => NOME_LIVRO[b]).map(nome => {
     const doNome = tudo.filter(x => x.livro === nome);
@@ -4006,7 +4144,7 @@ function resumoFazenda(period, regime, termo, livros) {
   const classes = {};
   tudo.forEach(x => {
     const cl = classOf(x.t.category, x.t.type);
-    classes[cl] = (classes[cl] || 0) + x.t.amount;
+    classes[cl] = (classes[cl] || 0) + (Number.isFinite(valorDe(x.t)) ? valorDe(x.t) : 0);
   });
   const contas = noEscopo.flatMap(b => contasAPagar(arrLivro(b))
     .map(t => ({ t, livro: NOME_LIVRO[b], book: b })))
@@ -4023,8 +4161,12 @@ function resumoFazenda(period, regime, termo, livros) {
   return {
     n: tudo.length, receitas, custos, saldo: receitas - custos,
     atividades, classes, contas, categorias, recebimentos,
-    aPagarTotal: contas.reduce((s, x) => s + x.t.amount, 0),
-    aReceberTotal: recebimentos.reduce((s, x) => s + x.t.amount, 0),
+    aPagarTotal: somaValores(contas, x => x.t),
+    aReceberTotal: somaValores(recebimentos, x => x.t),
+    // Quantos lançamentos do período ficaram FORA das somas por não ter valor
+    // legível. Sai daqui, e não de uma segunda varredura na tela, para que o
+    // aviso não possa discordar do total que ele explica.
+    semValor: tudo.filter(x => semValor(x.t)).length,
     movimento: receitas + custos
   };
 }
@@ -4124,7 +4266,7 @@ function renderHome() {
   if (semPesar) avisos.push(`${semPesar} animal(is) nunca pesado(s)`);
   const vencidas = LIVROS.flatMap(b => contasAPagar(arrLivro(b))).filter(x => x.dias < 0);
   if (vencidas.length) {
-    avisos.unshift(`${vencidas.length} conta(s) vencida(s) · ${fmtRS(vencidas.reduce((s, x) => s + (Number.isFinite(x.amount) ? x.amount : 0), 0))}`);
+    avisos.unshift(`${vencidas.length} conta(s) vencida(s) · ${fmtRS(somaValores(vencidas))}`);
   }
   $('home-atencao').hidden = !avisos.length;
   if (avisos.length) {
@@ -4137,19 +4279,30 @@ function renderHome() {
   const regime = regimeAtual();
   const mes = todayISO().slice(0, 7);
   const saldoMes = b => arrLivro(b).reduce((s, t) => {
-    if (!Number.isFinite(t.amount)) return s;
+    const v = valorDe(t);
+    if (!Number.isFinite(v)) return s;
     const q = dataDoRegime(t, regime);
     if (!q || q.slice(0, 7) !== mes) return s;
-    return s + (t.type === 'entrada' ? t.amount : -t.amount);
+    return s + (t.type === 'entrada' ? v : -v);
   }, 0);
   const comMovimento = LIVROS.filter(b => arrLivro(b).length);
+  // A capa também declara. O saldo do mês deixa de fora o lançamento cujo
+  // valor não dá para ler, e a regra desta tela é que número nenhum sai sem
+  // base: sem esta linha, a capa mostraria um saldo menor do que o do mês e
+  // nada explicaria a diferença para quem só olha a capa.
+  const semValorMes = LIVROS.flatMap(b => arrLivro(b)).filter(t => {
+    const q = dataDoRegime(t, regime);
+    return q && q.slice(0, 7) === mes && semValor(t);
+  }).length;
   $('home-fin').innerHTML = !comMovimento.length ? '' :
     `<p class="home-caixa-tit">Financeiro — ${esc(rotuloMesCurto ? rotuloMesCurto(mes) : mes)}</p>`
     + comMovimento.map(b => {
       const v = saldoMes(b);
       return `<div class="hf-linha"><span>Saldo ${esc((NOME_LIVRO[b] || b).toLowerCase())}</span>`
         + `<span class="hf-val ${v < -0.005 ? 'neg' : v > 0.005 ? 'pos' : ''}">${fmtRS(v)}</span></div>`;
-    }).join('');
+    }).join('')
+    + (semValorMes ? `<p class="hf-aviso">⚠ ${semValorMes} lançamento${semValorMes > 1 ? 's' : ''} do mês`
+      + ` com valor ilegível, fora destes saldos</p>` : '');
 
   // ---- os que mais ganham, para a decisão de venda ----
   const comGmd = ativos.map(a => {
@@ -4224,7 +4377,7 @@ function renderFazenda() {
     <div class="bc-split">
       <div><div class="lbl">Entradas</div><div class="val in">${fmtRS(inn)}</div></div>
       <div><div class="lbl">Saídas</div><div class="val out">${fmtRS(out)}</div></div>
-    </div>`;
+    </div>${avisoSemValor(R.semValor)}`;
 
   // Cada atividade com o seu resultado, lado a lado.
   const atividades = R.atividades;
@@ -4263,7 +4416,7 @@ function renderFazenda() {
       elAr.innerHTML = dobravel('areceber-fz',
         cabecaDobra('A receber · fazenda inteira', fmtRS(R.aReceberTotal),
           `${recs.length} recebimento(s)`
-            + (atrasados.length ? ` · ${atrasados.length} atrasado(s) · ${fmtRS(atrasados.reduce((s, x) => s + x.t.amount, 0))}` : ''),
+            + (atrasados.length ? ` · ${atrasados.length} atrasado(s) · ${fmtRS(somaValores(atrasados, x => x.t))}` : ''),
           atrasados.length > 0),
         recs.map(({ t, livro, book }) => {
           const estado = t.dias < 0 ? 'venceu' : t.dias === 0 ? 'hoje' : t.dias <= AVISO_DIAS ? 'perto' : '';
@@ -4274,7 +4427,7 @@ function renderFazenda() {
               <span class="cat">${marcaAnexo(t)}${esc(livro)} · ${esc(t.category || 'Sem categoria')}${rotuloParcela(t)}${t.notes ? ' · ' + esc(t.notes) : ''}</span>
               <span class="quando mono">${fmtBR(t.venc)} · ${quando}</span>
             </div>
-            <span class="ap-valor ar-valor">${fmtRS(t.amount)}</span>
+            <span class="ap-valor ar-valor">${fmtRS(valorDe(t))}</span>
             <button type="button" class="ap-pagar ar-receber" data-pagar="${t.id}" data-livro="${book}">Recebi</button>
           </div>`;
         }).join('') + DICA_SALDO(regime) + DICA_ABRIR);
@@ -4290,9 +4443,14 @@ function renderFazenda() {
     const uF = urgenciaDe(contas, x => x.t.dias);
     elAp.innerHTML = dobravel('apagar-fz',
       cabecaDobra('A pagar · fazenda inteira',
-        fmtRS(contas.reduce((s, x) => s + x.t.amount, 0)),
+        fmtRS(somaValores(contas, x => x.t)),
         `${contas.length} conta(s)`
-          + (vencidas.length ? ` · ${vencidas.length} vencida(s) · ${fmtRS(vencidas.reduce((s, x) => s + (Number.isFinite(x.amount) ? x.amount : 0), 0))}` : '')
+          // `x => x.t` NÃO é enfeite: aqui a lista é de embrulhos {t, livro,
+          // book}, e não de lançamentos. Lendo o valor do embrulho, este número
+          // era R$ 0,00 SEMPRE — "2 conta(s) · 2 vencida(s) · R$ 0,00" bem ao
+          // lado do total certo de R$ 2.000,00, no mesmo cartão, medido. Zero é
+          // uma afirmação, e esta afirmava que não se devia nada.
+          + (vencidas.length ? ` · ${vencidas.length} vencida(s) · ${fmtRS(somaValores(vencidas, x => x.t))}` : '')
           + dizHoje(uF.hoje),
         uF.alerta),
       `${contas.map(({ t, livro, book }) => {
@@ -4307,7 +4465,7 @@ function renderFazenda() {
             <span class="cat">${marcaAnexo(t)}${esc(livro)} · ${esc(t.category || 'Sem categoria')}${rotuloParcela(t)}${t.notes ? ' · ' + esc(t.notes) : ''}</span>
             <span class="quando mono">${fmtBR(t.venc)} · ${quando}</span>
           </div>
-          <span class="ap-valor">${fmtRS(t.amount)}</span>
+          <span class="ap-valor">${fmtRS(valorDe(t))}</span>
           <button type="button" class="ap-pagar" data-pagar="${t.id}" data-livro="${book}">Pagar</button>
         </div>`;
       }).join('')}${DICA_SALDO(regime)}${DICA_ABRIR}`);
@@ -4351,14 +4509,14 @@ function renderFazenda() {
         <div class="item-subtitle">${fmtBR(quando)}${marcaDaData(t, regime, quando)} · ${esc(livro)}${t.notes ? ' · ' + esc(t.notes) : ''}</div>
         ${anexosDe(t).length ? `<div class="item-anexo">📎 ${anexosDe(t).length} nota${anexosDe(t).length > 1 ? 's' : ''} anexada${anexosDe(t).length > 1 ? 's' : ''}</div>` : ''}
       </div>
-      <div class="item-side"><div class="value ${t.type}">${t.type === 'saida' ? '−' : '+'} ${fmtRS(t.amount)}</div></div>
+      <div class="item-side"><div class="value ${t.type}">${t.type === 'saida' ? '−' : '+'} ${fmtRS(valorDe(t))}</div></div>
     </div>`).join('')
     // Mesmo aviso do Financeiro, pela data que o regime escolhido usa: no
     // caixa, o que conta é a data do pagamento, não a da compra.
     + avisoDaBusca(foraDaBusca.map(x => x.t), 'fz-busca')
     + avisoForaDoPeriodo(
         LIVROS.flatMap(b => arrLivro(b)
-          .map(t => ({ t, livro: NOME_LIVRO[b], amount: t.amount, quando: dataDoRegime(t, regime) })))
+          .map(t => ({ t, livro: NOME_LIVRO[b], amount: valorDe(t), quando: dataDoRegime(t, regime) })))
           .filter(x => x.quando && !inPeriod(x.quando, period)
             && casaBusca(x.t, termo, x.livro)),
         'fz-period');
@@ -4982,8 +5140,8 @@ function renderFin(book) {
   noPeriodo.forEach(x => (casaBusca(x.t, termo, nomeLivro) ? naBusca : foraDaBusca).push(x));
   const filtered = naBusca.map(x => x.t);
   notaDoRegime(isAv ? 'av-regime-nota' : 'bfin-regime-nota', regime, list);
-  const inn = filtered.filter(t => t.type === 'entrada').reduce((s, t) => s + t.amount, 0);
-  const out = filtered.filter(t => t.type === 'saida').reduce((s, t) => s + t.amount, 0);
+  const inn = somaValores(filtered.filter(t => t.type === 'entrada'));
+  const out = somaValores(filtered.filter(t => t.type === 'saida'));
   const bal = inn - out;
   const balEl = isAv ? $('av-balance') : $('bfin-balance');
   balEl.innerHTML = `
@@ -4992,7 +5150,7 @@ function renderFin(book) {
     <div class="bc-split">
       <div><div class="lbl">Entradas</div><div class="val in">${fmtRS(inn)}</div></div>
       <div><div class="lbl">Saídas</div><div class="val out">${fmtRS(out)}</div></div>
-    </div>`;
+    </div>${avisoSemValor(filtered.filter(semValor).length)}`;
   const todasCats = agruparPorCategoria(filtered);
   const entries = todasCats.slice(0, 7);
   // Mostrar 7 e calar sobre o resto faz a soma das barras não bater com o
@@ -5031,7 +5189,7 @@ function renderFin(book) {
         <div class="item-subtitle">${fmtBR(quando)}${marcaDaData(t, regime, quando)}${t.notes ? ' · ' + esc(t.notes) : ''}</div>
         ${anexosDe(t).length ? `<div class="item-anexo">📎 ${anexosDe(t).length} nota${anexosDe(t).length > 1 ? 's' : ''} anexada${anexosDe(t).length > 1 ? 's' : ''}</div>` : ''}
       </div>
-      <div class="item-side"><div class="value ${t.type}">${t.type === 'saida' ? '−' : '+'} ${fmtRS(t.amount)}</div></div>
+      <div class="item-side"><div class="value ${t.type}">${t.type === 'saida' ? '−' : '+'} ${fmtRS(valorDe(t))}</div></div>
     </div>`).join('')
     // Só entra aqui o que o PERÍODO escondeu. O que o regime deixa de fora é
     // outra coisa — conta a pagar — e já tem aviso próprio logo acima.
@@ -5045,7 +5203,7 @@ function renderFin(book) {
     + avisoForaDoPeriodo(
         comQuando.filter(x => x.quando && !inPeriod(x.quando, period)
           && casaBusca(x.t, termo, nomeLivro))
-          .map(x => ({ amount: x.t.amount, quando: x.quando })),
+          .map(x => ({ amount: valorDe(x.t), quando: x.quando })),
         isAv ? 'av-period' : 'bfin-period');
   if (isAv) $('av-empty').hidden = avT.length > 0;
 }
@@ -5154,7 +5312,7 @@ function syncAnimalSaleTrans(a) {
     // Financeiro com R$ 6.000 — duas telas, dois números, nada explicando.
     // O aviso continua para o que ele foi feito: o lançamento digitado à mão.
     const dup = findDupTrans(bovT.filter(x => x.lock !== 'animal'), saleData, null);
-    if (dup && !askDuplicate(`Esta venda de ${fmtRS(saleData.amount)} em ${fmtBRfull(saleData.date)} já parece estar lançada no Financeiro${dup.notes ? `\nDescrição: ${dup.notes}` : ''}.\n\nO animal será marcado como vendido de qualquer forma.`)) {
+    if (dup && !askDuplicate(`Esta venda de ${fmtRS(valorDe(saleData))} em ${fmtBRfull(saleData.date)} já parece estar lançada no Financeiro${dup.notes ? `\nDescrição: ${dup.notes}` : ''}.\n\nO animal será marcado como vendido de qualquer forma.`)) {
       a.linkTrans = null;
       return;
     }
@@ -5242,16 +5400,16 @@ $('form-animal').addEventListener('submit', e => {
   syncAnimalSaleTrans(a);
   // A pesagem de entrada acompanha o cadastro: corrigir a data ou o peso ali
   // precisa corrigir o histórico, senão os dois passam a discordar.
-  const entradaOk = a.entryDate && Number.isFinite(a.entryWeight) && a.entryWeight > 0;
+  const entradaOk = a.entryDate && Number.isFinite(pesoEntradaDe(a)) && pesoEntradaDe(a) > 0;
   let entrada = a.entryWeighingId ? weighings.find(w => w.id === a.entryWeighingId) : null;
   if (!entrada && !isNew) entrada = weighings.find(w => w.animalId === a.id && w.notes === 'Peso de entrada');
   if (entradaOk) {
     if (entrada) {
-      Object.assign(entrada, { date: a.entryDate, weight: a.entryWeight });
+      Object.assign(entrada, { date: a.entryDate, weight: pesoEntradaDe(a) });
       a.entryWeighingId = entrada.id;
       upsert('weighings', entrada);
     } else {
-      const w = { id: uid(), animalId: a.id, date: a.entryDate, weight: a.entryWeight, jejum: false, notes: 'Peso de entrada' };
+      const w = { id: uid(), animalId: a.id, date: a.entryDate, weight: pesoEntradaDe(a), jejum: false, notes: 'Peso de entrada' };
       weighings.push(w); a.entryWeighingId = w.id; upsert('weighings', w);
     }
   } else if (entrada) {
@@ -5378,7 +5536,7 @@ function openTrans(book, t) {
   marcarRadio('t-type', t ? t.type : 'saida', 'saida');
   sincronizarSentidoTrans();
   $('t-date').value = t ? soData(t.date) : todayISO();
-  $('t-amount').value = t ? numParaCampo(t.amount) : '';
+  $('t-amount').value = t ? numParaCampo(valorDe(t)) : '';
   $('t-category').value = t ? (t.category || '') : '';
   $('t-notes').value = t ? (t.notes || '') : '';
   $('t-prazo').checked = !!(t && t.venc);
@@ -5421,7 +5579,7 @@ function openTrans(book, t) {
     ? arrLivro(efetivo).filter(x => x.grupo === t.grupo).sort((a, b) => (a.parcela || 0) - (b.parcela || 0))
     : [];
   if (irmas.length > 1) {
-    const soma = irmas.reduce((s2, x) => s2 + x.amount, 0);
+    const soma = somaValores(irmas);
     avisos.push(`<b>Parcela ${t.parcela} de ${t.parcelas}</b> — carnê de ${fmtRS(soma)}`);
     avisos.push('<span class="tc-carne">' + irmas.map(x =>
       `<span class="tc-parc${x.id === t.id ? ' tc-esta' : ''}${x.pago ? ' tc-paga' : ''}">`
@@ -5589,7 +5747,7 @@ $('form-transaction').addEventListener('submit', e => {
     const tipo = dup.type === 'entrada' ? 'entrada' : 'saída';
     const origem = dup.lock === 'stock' ? '\n(gerado por uma compra de estoque)'
       : dup.lock === 'animal' ? '\n(gerado pela venda de um animal)' : '';
-    if (!askDuplicate(`Já existe uma ${tipo} de ${fmtRS(dup.amount)} em ${fmtBRfull(dup.date)}${dup.category ? `\nCategoria: ${dup.category}` : ''}${dup.notes ? `\nDescrição: ${dup.notes}` : ''}${origem}`)) return;
+    if (!askDuplicate(`Já existe uma ${tipo} de ${fmtRS(valorDe(dup))} em ${fmtBRfull(dup.date)}${dup.category ? `\nCategoria: ${dup.category}` : ''}${dup.notes ? `\nDescrição: ${dup.notes}` : ''}${origem}`)) return;
   }
   let t;
   // O que este salvamento mexeu, para o calendário saber o que mandar — e o
@@ -5748,13 +5906,13 @@ function renderCompras() {
     const tipo = REB_TIPOS[m.tipo] || REB_TIPOS.compra;
     const n = cabecasDe(m);
     const peso = Number.isFinite(m.pesoMedio) && m.pesoMedio > 0;
-    const val = Number.isFinite(m.valor) && m.valor > 0;
+    const val = Number.isFinite(numeroDe(m.valor)) && numeroDe(m.valor) > 0;
     return `<div class="list-item" data-rebmov="${esc(m.id)}">
       <div class="item-main">
         <div class="item-title">${esc(tipo.nome)}${m.cat ? ' · ' + esc(m.cat) : ''}</div>
         <div class="item-sub mono">${fmtBRfull(m.date)}${m.notes ? ' · ' + esc(m.notes) : ''}${
           peso ? ` · ${fmtN(m.pesoMedio, 0)} kg/cab` : ''}${
-          val ? ` · ${fmtRS(m.valor)}` : ''}${m.linkTrans ? ' · no Financeiro' : ''}</div>
+          val ? ` · ${fmtRS(numeroDe(m.valor))}` : ''}${m.linkTrans ? ' · no Financeiro' : ''}</div>
       </div>
       <div class="item-side">
         <div class="value ${tipo.sinal < 0 ? 'negative' : 'positive'}">${tipo.sinal < 0 ? '−' : '+'}${fmtN(n, 0)}</div>
@@ -5815,8 +5973,8 @@ function openRebmov(m) {
   $('rm-date').value = m ? m.date : todayISO();
   $('rm-qtd').value = m ? cabecasDe(m) : '';
   $('rm-cat').value = m ? (m.cat || '') : '';
-  $('rm-peso').value = m && Number.isFinite(m.pesoMedio) ? numParaCampo(m.pesoMedio) : '';
-  $('rm-valor').value = m && Number.isFinite(m.valor) ? numParaCampo(m.valor) : '';
+  $('rm-peso').value = m ? numParaCampo(m.pesoMedio) : '';
+  $('rm-valor').value = m ? numParaCampo(m.valor) : '';
   $('rm-postfin').checked = m ? !!m.linkTrans || !m.id : true;
   $('rm-notes').value = m ? (m.notes || '') : '';
   $('btn-delete-rebmov').hidden = !m;
@@ -6189,10 +6347,10 @@ $('form-move').addEventListener('submit', e => {
     const erro = erroDasDatas(venc, nParcM, ritmoM, datasM);
     if (erro) { toast(erro); return; }
   }
-  const dupMv = moves.find(x => x.id !== id && x.itemId === itemId && x.date === date && x.type === type && Math.abs(x.qty - qty) < 0.0001);
+  const dupMv = moves.find(x => x.id !== id && x.itemId === itemId && x.date === date && x.type === type && Math.abs(numeroDe(x.qty) - qty) < 0.0001);
   if (dupMv) {
     const tipo = type === 'entrada' ? 'entrada' : 'saída';
-    if (!askDuplicate(`Já existe uma ${tipo} de ${fmtN(dupMv.qty, dupMv.qty % 1 ? 2 : 0)} ${it.unit} de ${it.name} em ${fmtBRfull(dupMv.date)}${dupMv.notes ? `\nObs.: ${dupMv.notes}` : ''}`)) return;
+    if (!askDuplicate(`Já existe uma ${tipo} de ${fmtN(numeroDe(dupMv.qty), numeroDe(dupMv.qty) % 1 ? 2 : 0)} ${it.unit} de ${it.name} em ${fmtBRfull(dupMv.date)}${dupMv.notes ? `\nObs.: ${dupMv.notes}` : ''}`)) return;
   }
   let mv;
   // A compra de estoque a prazo também vira conta a pagar: ela tem de ir para
@@ -6807,14 +6965,14 @@ $('menu-exp-pes').addEventListener('click', () => {
     w ? (w.jejum ? 'sim' : 'nao') : '',
     situacaoDe(a),
     a && a.entryDate ? fmtBRfull(a.entryDate) : '',
-    a && Number.isFinite(a.entryWeight) ? numCsv(a.entryWeight) : '',
+    a && Number.isFinite(pesoEntradaDe(a)) ? numCsv(pesoEntradaDe(a)) : '',
     // Manejo sanitário: a carência do medicamento decide se o animal pode ir
     // para o abate. Estava no cadastro e não saía em exportação nenhuma.
     a && a.manejoData ? fmtBRfull(a.manejoData) : '',
     csv(a && a.manejoMedicamento ? a.manejoMedicamento : ''),
     saidaDe(a) ? fmtBRfull(saidaDe(a)) : '',
-    a && Number.isFinite(a.soldWeight) ? numCsv(a.soldWeight) : '',
-    a && Number.isFinite(a.soldPrice) ? fmtN(a.soldPrice, 2) : '',
+    a && Number.isFinite(pesoVendaDe(a)) ? numCsv(pesoVendaDe(a)) : '',
+    a && Number.isFinite(precoVendaDe(a)) ? fmtN(precoVendaDe(a), 2) : '',
     // O preço por arroba já sai calculado: é a conta que o contador e o sócio
     // refariam na planilha, e refazer conta à mão é onde entra o erro.
     a && arrobaDoAnimal(a) != null ? fmtN(arrobaDoAnimal(a), 2) : '',
@@ -6908,7 +7066,7 @@ const linhaFin = (t, nome, saldoCent) => {
   const cat = t.category || '';
   return [
     soData(t.date), fmtBRfull(t.date), csv(nome || ''), t.type === 'entrada' ? 'entrada' : 'saida',
-    fmtN(t.amount, 2), numPlano(t.amount),
+    fmtN(valorDe(t), 2), numPlano(valorDe(t)),
     fmtN(saldoCent / 100, 2), numPlano(saldoCent / 100),
     csv(cat), classOf(cat, t.type),
     ehCarne(t) ? `${t.parcela}/${t.parcelas}` : '',
@@ -6939,7 +7097,7 @@ const ordemFin = (x, y) => {
 function linhasFinanceiro(pares) {
   let saldo = 0;
   return pares.slice().sort(ordemFin).map(({ t, nome }) => {
-    saldo += (t.type === 'entrada' ? 1 : -1) * Math.round(t.amount * 100);
+    saldo += (t.type === 'entrada' ? 1 : -1) * Math.round((Number.isFinite(valorDe(t)) ? valorDe(t) : 0) * 100);
     return linhaFin(t, nome, saldo);
   });
 }
@@ -6949,7 +7107,7 @@ function linhasFinanceiro(pares) {
 function resumoFin(pares, curto) {
   const datas = pares.map(p => p.t.date).filter(Boolean).sort();
   const soma = tipo => pares.filter(p => p.t.type === tipo)
-    .reduce((a, p) => a + Math.round(p.t.amount * 100), 0) / 100;
+    .reduce((a, p) => a + Math.round((Number.isFinite(valorDe(p.t)) ? valorDe(p.t) : 0) * 100), 0) / 100;
   const base = `${pares.length} lançamento(s)`
     + (datas.length ? ` · ${fmtBRfull(datas[0])} a ${fmtBRfull(datas[datas.length - 1])}` : '');
   // O aviso que passa na tela tem segundos para ser lido e vira um bloco de
@@ -7121,11 +7279,11 @@ function exportRelatorio(qual) {
 
   // ---- o que se deve e o que se tem para receber ----
   R.contas.forEach(({ t, livro }) => conta('A pagar',
-    `${livro} · ${t.category || 'Sem categoria'}${rotuloParcela(t)}`, null, t.amount,
+    `${livro} · ${t.category || 'Sem categoria'}${rotuloParcela(t)}`, null, valorDe(t),
     `vence ${fmtBRfull(t.venc)} · ${t.dias < 0 ? `venceu há ${-t.dias} dia(s)` : t.dias === 0 ? 'vence hoje' : `em ${t.dias} dia(s)`}`));
   conta('A pagar', 'TOTAL a pagar', null, R.aPagarTotal, `${R.contas.length} conta(s) em aberto`);
   R.recebimentos.forEach(({ t, livro }) => conta('A receber',
-    `${livro} · ${t.category || 'Sem categoria'}${rotuloParcela(t)}`, t.amount, null,
+    `${livro} · ${t.category || 'Sem categoria'}${rotuloParcela(t)}`, valorDe(t), null,
     `previsto ${fmtBRfull(t.venc)} · ${t.dias < 0 ? `atrasado há ${-t.dias} dia(s)` : t.dias === 0 ? 'hoje' : `em ${t.dias} dia(s)`}`));
   conta('A receber', 'TOTAL a receber', R.aReceberTotal, null,
     `${R.recebimentos.length} conta(s) em aberto`);
@@ -7200,7 +7358,7 @@ function exportRelatorio(qual) {
     // número com dois nomes faz quem lê procurar a diferença que não existe.
     info('Rebanho', 'Vendidos', String(vendidos.length),
       concRel.length ? concRel.join(' ')
-        : `receita registrada ${fmtN(vendidos.reduce((s2, a) => s2 + (Number.isFinite(a.soldPrice) ? a.soldPrice : 0), 0), 2)}`);
+        : `receita registrada ${fmtN(vendidos.reduce((s2, a) => s2 + (Number.isFinite(precoVendaDe(a)) ? precoVendaDe(a) : 0), 0), 2)}`);
     info('Rebanho', 'Mortos', String(mortos.length), '');
     info('Rebanho', 'Taxa de mortalidade', base ? fmtN(mortos.length / base * 100, 1) + '%' : '—',
       base ? `${mortos.length} de ${base} (rebanho + mortos)` : 'sem base de cálculo');
@@ -7376,12 +7534,12 @@ function eventoICS(c, livro, seq, carimbo, hoje) {
   const dia = dataICS(c.venc);
   if (!dia) return [];            // sem data legível não há evento possível
   const atrasada = c.venc < hoje;
-  const titulo = (atrasada ? '⚠ VENCIDA · ' : '') + 'Fazenda J.S · ' + fmtRS(c.amount)
+  const titulo = (atrasada ? '⚠ VENCIDA · ' : '') + 'Fazenda J.S · ' + fmtRS(valorDe(c))
     + ' · ' + (c.category || 'Conta a pagar') + rotuloParcela(c);
   const descricao = [
     'Conta a pagar da Fazenda J.S.',
     'Atividade: ' + livro,
-    'Valor: ' + fmtRS(c.amount),
+    'Valor: ' + fmtRS(valorDe(c)),
     'Vence em: ' + fmtBRfull(c.venc),
     ehCarne(c) ? `Parcela ${c.parcela} de ${c.parcelas}` : 'Parcela única',
     'Lançada em: ' + fmtBRfull(c.date),
@@ -7467,7 +7625,7 @@ function agendaICS(contas, opc) {
   // data ilegível, o aplicativo acharia que ela está no calendário e um dia
   // mandaria o cancelamento de um evento que nunca existiu.
   contas.filter(x => dataICS(x.c.venc)).forEach(x => {
-    agora[x.c.id] = { venc: x.c.venc, nome: fmtRS(x.c.amount) + ' · ' + (x.c.category || 'Conta a pagar') };
+    agora[x.c.id] = { venc: x.c.venc, nome: fmtRS(valorDe(x.c)) + ' · ' + (x.c.category || 'Conta a pagar') };
   });
   // Inteiro: cancela tudo o que saiu da agenda. Parcial: só o que foi apontado
   // — uma conta paga agora mesmo, por exemplo.
@@ -7962,7 +8120,7 @@ $('menu-exp-rebmov').addEventListener('click', () => {
     saldo += tipo.sinal * n;
     rows.push([soData(m.date), fmtBRfull(m.date), csv(tipo.nome), tipo.sinal * n, saldo,
       csv(m.cat || ''), Number.isFinite(m.pesoMedio) ? numCsv(m.pesoMedio, 1) : '',
-      Number.isFinite(m.valor) ? fmtN(m.valor, 2) : '',
+      Number.isFinite(numeroDe(m.valor)) ? fmtN(numeroDe(m.valor), 2) : '',
       m.linkTrans ? 'sim' : 'nao', csv(m.notes || ''), m.id].join(';'));
   });
   const R = saldoRebanho();
@@ -7988,9 +8146,9 @@ $('menu-exp-estoque').addEventListener('click', () => {
         // Mesma regra do saldo na tela: quantidade que não é número fica de
         // fora, para um registro torto não apagar o saldo acumulado da coluna
         // inteira dali para baixo.
-        if (Number.isFinite(m.qty)) saldo += m.type === 'entrada' ? m.qty : -m.qty;
-        const total = m.type === 'entrada' && Number.isFinite(m.unitCost) && Number.isFinite(m.qty)
-          ? m.qty * m.unitCost : null;
+        if (Number.isFinite(numeroDe(m.qty))) saldo += m.type === 'entrada' ? numeroDe(m.qty) : -numeroDe(m.qty);
+        const total = m.type === 'entrada' && Number.isFinite(numeroDe(m.unitCost)) && Number.isFinite(numeroDe(m.qty))
+          ? numeroDe(m.qty) * numeroDe(m.unitCost) : null;
         // O CUSTO UNITÁRIO SAI COM AS CASAS QUE ELE TEM, e não arredondado em
         // duas. Saía com fmtN(.., 2) enquanto o total era calculado com o
         // valor cheio: medido no arquivo, uma entrada de 1.000 kg a R$ 2,3456
@@ -8001,7 +8159,7 @@ $('menu-exp-estoque').addEventListener('click', () => {
         // não pode mostrar um número que não reproduz o total ao lado dela.
         rows.push([
           ...doItem(it), fmtBRfull(m.date), m.type === 'entrada' ? 'entrada' : 'saida',
-          numCsv(m.qty), numCsv(m.unitCost),
+          numCsv(numeroDe(m.qty)), numCsv(numeroDe(m.unitCost)),
           total != null ? fmtN(total, 2) : '', numCsv(saldo),
           csv(m.notes)
         ].join(';'));
@@ -8702,8 +8860,9 @@ function abrirEscolhaFinanceiro() {
      </button>`;
   const saldoDe = lista => lista.reduce((s, t) => {
     const d = dataDoRegime(t, regime);
-    if (!Number.isFinite(t.amount) || d == null || !inPeriod(d, periodo)) return s;
-    return s + (t.type === 'entrada' ? t.amount : -t.amount);
+    const v = valorDe(t);
+    if (!Number.isFinite(v) || d == null || !inPeriod(d, periodo)) return s;
+    return s + (t.type === 'entrada' ? v : -v);
   }, 0);
   const partes = LIVROS.map(b => linha('livro:' + b, NOME_LIVRO[b] || b,
     b === 'bov' ? 'gado, pasto, sal, sanidade'
@@ -9142,7 +9301,7 @@ function valoresSuspeitos() {
   const dinheiro = v => Number.isFinite(v) && v > 0 && (casasDe(v) > 2 || v < CV_DINHEIRO);
   const grupoVisto = new Set();
   LIVROS.forEach(b => arrLivro(b).forEach(t => {
-    if (!dinheiro(t.amount)) return;
+    if (!dinheiro(valorDe(t))) return;
     // Lançamento gerado por outra coisa não se conserta aqui: mexer nele
     // deixaria a compra (ou a venda do animal) contando outra história. A
     // origem é que aparece na lista, logo abaixo.
@@ -9155,27 +9314,27 @@ function valoresSuspeitos() {
       if (grupoVisto.has(t.grupo)) return;
       grupoVisto.add(t.grupo);
     }
-    const soma = doGrupo.reduce((sm, x) => sm + x.amount, 0);
-    achados.push({ o: 'lancamento', grave: doGrupo.some(x => casasDe(x.amount) > 2), livro: b, id: t.id,
+    const soma = somaValores(doGrupo);
+    achados.push({ o: 'lancamento', grave: doGrupo.some(x => casasDe(valorDe(x)) > 2), livro: b, id: t.id,
       valor: soma, data: t.date,
       quem: `${NOME_LIVRO[b]} · ${t.category || 'sem categoria'}`
-        + (doGrupo.length > 1 ? ` · ${doGrupo.length}× de ${fmtRS(t.amount)}` : '')
+        + (doGrupo.length > 1 ? ` · ${doGrupo.length}× de ${fmtRS(valorDe(t))}` : '')
         + (t.notes ? ' · ' + t.notes : ''),
       parcelas: doGrupo.length });
   }));
   moves.forEach(m => {
     if (m.type !== 'entrada') return;
-    const total = (m.qty || 0) * (m.cost || 0);
-    if (!dinheiro(total) && !(Number.isFinite(m.cost) && casasDe(m.cost) > 2)) return;
+    const total = (numeroDe(m.qty) || 0) * (numeroDe(m.cost) || 0);
+    if (!dinheiro(total) && !(Number.isFinite(numeroDe(m.cost)) && casasDe(numeroDe(m.cost)) > 2)) return;
     const it = items.find(x => x.id === m.itemId);
-    achados.push({ o: 'move', grave: casasDe(m.cost || 0) > 2, id: m.id, itemId: m.itemId,
+    achados.push({ o: 'move', grave: casasDe(numeroDe(m.cost) || 0) > 2, id: m.id, itemId: m.itemId,
       valor: total, data: m.date,
-      quem: `Compra de estoque · ${it ? it.name : 'item removido'} · ${fmtN(m.qty, 2)} ${it ? it.unit : ''} × ${fmtRS(m.cost || 0)}` });
+      quem: `Compra de estoque · ${it ? it.name : 'item removido'} · ${fmtN(numeroDe(m.qty), 2)} ${it ? it.unit : ''} × ${fmtRS(numeroDe(m.cost) || 0)}` });
   });
   animals.forEach(a => {
-    if (!a.sold || !dinheiro(a.soldPrice)) return;
-    achados.push({ o: 'animal', grave: casasDe(a.soldPrice) > 2, id: a.id,
-      valor: a.soldPrice, data: a.soldDate,
+    if (!a.sold || !dinheiro(precoVendaDe(a))) return;
+    achados.push({ o: 'animal', grave: casasDe(precoVendaDe(a)) > 2, id: a.id,
+      valor: precoVendaDe(a), data: a.soldDate,
       quem: `Venda do animal ${a.ident}` });
   });
   // Compra e venda de gado em lote: o lançamento que elas geram é marcado como
@@ -9183,12 +9342,12 @@ function valoresSuspeitos() {
   // na ORIGEM, e sem isto uma compra de 50 cabeças por R$ 14,40 não aparecia
   // em lugar nenhum desta tela.
   rebmov.forEach(m => {
-    if (!ehTipoReb(m.tipo) || !dinheiro(m.valor)) return;
+    if (!ehTipoReb(m.tipo) || !dinheiro(numeroDe(m.valor))) return;
     const n = cabecasDe(m);
-    achados.push({ o: 'rebmov', grave: casasDe(m.valor) > 2, id: m.id,
-      valor: m.valor, data: m.date,
+    achados.push({ o: 'rebmov', grave: casasDe(numeroDe(m.valor)) > 2, id: m.id,
+      valor: numeroDe(m.valor), data: m.date,
       quem: `${REB_TIPOS[m.tipo].nome} · ${n} cabeça(s)`
-        + (n > 0 ? ` · ${fmtRS(m.valor / n)} por cabeça` : '') });
+        + (n > 0 ? ` · ${fmtRS(numeroDe(m.valor) / n)} por cabeça` : '') });
   });
   weighings.forEach(w => {
     if (!Number.isFinite(w.weight) || w.weight <= 0 || w.weight >= CV_PESO) return;
@@ -9257,11 +9416,11 @@ document.addEventListener('click', e => {
     // Carnê se corrige inteiro: deixar uma parcela mil vezes maior que as
     // outras seria trocar um erro visível por um erro difícil de achar.
     const alvos = t.grupo ? arr.filter(x => x.grupo === t.grupo) : [t];
-    const de = alvos.reduce((s, x) => s + x.amount, 0);
+    const de = somaValores(alvos);
     if (!confirm(`Multiplicar por mil?\n\n${t.category || 'Lançamento'} · ${fmtBRfull(t.date)}\n\n`
       + `${alvos.length > 1 ? `${alvos.length} parcelas, somando ` : ''}${fmtRS(de)}  →  ${fmtRS(vezesMil(de))}\n\n`
       + 'Vale para todos os aparelhos.')) return;
-    alvos.forEach(x => { x.amount = vezesMil(x.amount); });
+    alvos.forEach(x => { x.amount = vezesMil(valorDe(x)); });
     escreverVarias(colLivro(livro), alvos);
     // O valor vai no lembrete do calendário: deixá-lo velho ali seria cobrar
     // a conta antiga depois de corrigir a nova.

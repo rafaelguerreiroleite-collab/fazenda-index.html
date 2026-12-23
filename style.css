@@ -251,6 +251,11 @@ main { padding: 1rem 1.25rem 0; max-width: 30rem; margin: 0 auto; }
 .bc-split .val { font-size: 1rem; font-weight: 600; margin-top: 0.15rem; }
 .bc-split .val.in { color: #a7f3d0; }
 .bc-split .val.out { color: #fca5a5; }
+/* Lançamento que ficou de fora da soma por não ter valor legível. Fica DENTRO
+   do cartão escuro do saldo, logo abaixo das entradas e saídas, porque é o
+   total ali em cima que ele explica — um aviso em outro lugar da tela deixaria
+   o número grande sem ressalva para quem só olha o número grande. */
+.bc-sem-valor { margin-top: 0.75rem; padding-top: 0.625rem; border-top: 1px solid var(--tinta); font-size: 0.7rem; line-height: 1.35; color: #fcd34d; }
 
 .category-breakdown { background: white; border: 1px solid var(--borda); border-radius: 3px; padding: 0.875rem; margin-bottom: 1rem; }
 .cb-header { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--cinza); margin-bottom: 0.5rem; }
@@ -915,6 +920,9 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
    sendo mostrado com a mesma cara de um número normal. */
 .item-side .value.qtd-neg { color: #b91c1c; }
 .item-side .aux.estoque-erro { color: #b91c1c; }
+/* Movimento com quantidade ilegível, fora do saldo do item: fica na coluna
+   do nome, junto do custo médio, porque é o saldo ao lado que ele explica. */
+.item-main .item-anexo.estoque-erro { color: #b45309; }
 
 /* Conferência dos valores já lançados. Cada linha é uma decisão do dono, então
    o valor é o que salta — e o grave vem com a tarja vermelha na lateral, para
@@ -1259,6 +1267,10 @@ details summary { cursor: pointer; padding: 0.5rem 0; font-family: ui-monospace,
   padding: 0.3rem 0; font-size: 0.9rem; color: var(--cinza); }
 .hf-val { font-weight: 700; font-size: 1rem; color: var(--tinta); }
 .hf-val.neg { color: var(--ruim); } .hf-val.pos { color: var(--bom); }
+/* A capa declara o que ficou de fora do saldo do mês: lançamento cujo valor
+   o aplicativo não consegue ler. Sem a linha, a capa mostraria um saldo
+   menor que o do mês e nada explicaria a diferença. */
+.hf-aviso { margin: 0.5rem 0 0; font-size: 0.7rem; line-height: 1.35; color: #b45309; }
 .home-sub { margin: 0 1rem 0.5rem; font-size: 1.05rem; font-weight: 700; color: var(--tinta); }
 #home-gmd { padding: 0 1rem; }
 #home-gmd .item-side { display: flex; align-items: baseline; gap: 0.9rem; }
