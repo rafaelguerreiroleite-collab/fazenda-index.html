@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 134;
+const VERSAO = 135;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -9196,8 +9196,23 @@ const SELO = 'fjs-selo';
 const seloLigado = () => LS.g(SELO, false) === true;
 const temSelo = () => typeof navigator !== 'undefined' && 'setAppBadge' in navigator;
 let seloAtual = -1;
+// O QUE O SELO CONTA: só a conta cujo DIA DE PAGAR já chegou.
+//
+// MEDIDO NO APARELHO DO DONO: o ícone mostrava "1" num dia em que não havia
+// nada para pagar. Reproduzido aqui — hoje 26/12, conta vencendo em 29/12,
+// selo = 1. A causa era este filtro usar AVISO_DIAS (7 dias): o selo acendia
+// uma semana antes do vencimento.
+//
+// Sete dias servem DENTRO do aplicativo, onde o aviso explica qual conta é e
+// quando vence. No ícone não cabe explicação nenhuma: é um número vermelho e
+// nada mais. Número vermelho que acende sem ter o que fazer hoje é número que
+// o dono aprende a ignorar — e no dia que importa ele não olha.
+//
+// `dias <= 0`, e não `dias === 0`: a conta que venceu ontem e não foi paga
+// continua no ícone. Tirá-la no dia seguinte seria pior do que nunca ter
+// avisado, porque o dono veria o selo sumir e entenderia que está resolvido.
 const contasDoSelo = () =>
-  LIVROS.flatMap(b => contasAPagar(arrLivro(b))).filter(c => c.dias <= AVISO_DIAS).length;
+  LIVROS.flatMap(b => contasAPagar(arrLivro(b))).filter(c => c.dias <= 0).length;
 function atualizarSelo() {
   if (!temSelo()) return;
   const n = seloLigado() ? contasDoSelo() : 0;
@@ -9238,7 +9253,10 @@ $('menu-selo').addEventListener('click', async () => {
   }
   LS.s(SELO, true); seloAtual = -1; atualizarSelo(); rotuloSelo();
   const n = contasDoSelo();
-  toast(n ? `Ligado — ${n} conta(s) no ícone` : 'Ligado — o número aparece quando houver conta vencendo');
+  // O recado tem de dizer QUANDO o número aparece, senão o dono liga, não vê
+  // nada e conclui que está quebrado — ou vê e não entende por quê.
+  toast(n ? `Ligado — ${n} conta(s) para pagar hoje`
+    : 'Ligado — o número aparece no dia de pagar, e fica até a conta ser paga');
 });
 
 // ===== Atividades da fazenda =====

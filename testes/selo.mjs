@@ -23,18 +23,24 @@ const MONTAR = () => {
   LS.s('fjs-lembrete-visto', hoje);     // o aviso de topo não interessa aqui
   bovT = [
     { id: 'v1', date: dia(-40), type: 'saida', amount: 500, category: 'Frete',
-      venc: dia(-3), pago: false },                       // vencida
+      venc: dia(-3), pago: false },                       // venceu há 3 dias: conta
     { id: 'v2', date: dia(-10), type: 'saida', amount: 300, category: 'Lenha',
-      venc: dia(2), pago: false },                        // vence em 2 dias
+      venc: dia(0), pago: false },                        // vence HOJE: conta
     { id: 'v3', date: dia(-10), type: 'saida', amount: 900, category: 'Ração/insumos',
       venc: dia(60), pago: false },                       // longe: não conta
     { id: 'v4', date: dia(-10), type: 'saida', amount: 100, category: 'Vacina',
       venc: dia(1), pago: true, pagoEm: dia(-1) },        // já paga: não conta
+    // Vence HOJE de propósito: com data futura esta linha não testava nada —
+    // ela seria descartada pela data antes de chegar na pergunta "é dívida?".
     { id: 'v5', date: dia(-5), type: 'entrada', amount: 7000, category: 'Venda de gado',
-      venc: dia(3), pago: false }                         // a RECEBER: não é conta a pagar
+      venc: dia(0), pago: false },                        // a RECEBER: não é conta a pagar
+    // O DEFEITO QUE O DONO VIU: o ícone mostrava 1 num dia em que não havia
+    // nada para pagar, por causa de uma conta que vencia dali a três dias.
+    { id: 'v6', date: dia(-10), type: 'saida', amount: 400, category: 'Sal mineral',
+      venc: dia(2), pago: false }                         // em 2 dias: NÃO conta
   ];
   gerT = [{ id: 'g1', date: dia(-20), type: 'saida', amount: 1200, category: 'Contador/serviços',
-    venc: dia(5), pago: false }];                         // outro livro: conta
+    venc: dia(0), pago: false }];                         // outro livro, hoje: conta
   avT = [];
   tab = 'bovinos'; seg = 'rebanho';
 };
@@ -87,14 +93,30 @@ export default async function () {
   // ---------- o que entra na conta ----------
   t.secao('o que o número conta');
   const conta = await pagina.evaluate(() => {
-    const porId = id => LIVROS.flatMap(b => contasAPagar(arrLivro(b)))
-      .filter(c => c.dias <= AVISO_DIAS).some(c => c.id === id);
-    return { vencida: porId('v1'), perto: porId('v2'), longe: porId('v3'),
-      paga: porId('v4'), aReceber: porId('v5'), outroLivro: porId('g1') };
+    // A pergunta é feita AO SELO, deixando só aquela conta na fazenda, em vez
+    // de refazer o filtro aqui. Conferidor que reescreve a regra concorda com
+    // ela quando ela está errada — foi assim que o "7 dias" passou despercebido
+    // por tanto tempo: esta linha dizia `c.dias <= AVISO_DIAS` e combinava com
+    // o defeito.
+    const guardaB = bovT, guardaG = gerT, guardaA = avT;
+    const porId = id => {
+      const b = guardaB.find(x => x.id === id), g = guardaG.find(x => x.id === id);
+      bovT = b ? [b] : []; gerT = g ? [g] : []; avT = [];
+      recomputarLivros();
+      const n = contasDoSelo();
+      bovT = guardaB; gerT = guardaG; avT = guardaA; recomputarLivros();
+      return n === 1;
+    };
+    return { vencida: porId('v1'), hoje: porId('v2'), doisDias: porId('v6'),
+      longe: porId('v3'), paga: porId('v4'), aReceber: porId('v5'),
+      outroLivro: porId('g1') };
   });
-  t.conferir('conta a vencida', conta.vencida);
-  t.conferir('conta a que vence nos próximos dias', conta.perto);
+  t.conferir('conta a que venceu e não foi paga', conta.vencida);
+  t.conferir('conta a que vence HOJE', conta.hoje);
   t.conferir('conta a de OUTRO livro — a fazenda paga de um bolso só', conta.outroLivro);
+  // O defeito que o dono viu no aparelho dele, reproduzido e travado aqui.
+  t.conferir('NÃO conta a que vence daqui a dois dias — o ícone não acende antes do dia',
+    !conta.doisDias);
   t.conferir('não conta a que vence daqui a dois meses', !conta.longe);
   t.conferir('não conta a que já foi paga', !conta.paga);
   // Selo é de dívida. Pôr recebimento ali faria o número subir por dinheiro
@@ -113,6 +135,9 @@ export default async function () {
     const depoisDeUma = window.__selo.slice();
     bovT.find(x => x.id === 'v2').pago = true;
     gerT[0].pago = true;
+    // v6 vence só daqui a dois dias e nunca entrou no selo: pagar as três que
+    // venceram tem de LIMPAR o ícone, não deixar 1 para trás.
+    
     render();
     return { depoisDeUma, depoisDeTodas: window.__selo.slice() };
   });
