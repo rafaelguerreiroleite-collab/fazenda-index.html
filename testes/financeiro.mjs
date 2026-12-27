@@ -431,6 +431,13 @@ export default async function () {
     tab = 'bovinos'; tab = 'bovinos'; seg = 'rebanho'; detailAnimal = null; render();
     openAnimal();
     $('an-ident').value = '777';
+    // A data de entrada vinha no padrão da ficha nova, que é HOJE, com a venda
+    // em maio: uma venda sete meses ANTES da entrada. Passava calada e este
+    // retrato guardava essa passagem como se fosse normal. Desde que o
+    // aplicativo avisa (testes/datasaida.mjs), o retrato precisa de uma
+    // entrada de verdade — e aqui ela não é o ponto: o que se confere nesta
+    // seção é o lançamento no financeiro.
+    $('an-entry-date').value = '2026-01-10';
     $('an-sold').checked = true; $('an-sold').dispatchEvent(new Event('change', { bubbles: true }));
     $('an-sold-date').value = '2026-05-20';
     $('an-sold-price').value = '7.850,55';

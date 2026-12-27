@@ -2,7 +2,7 @@
 // Sobe junto com o número no sw.js e no index.html a cada publicação. Fica
 // visível no menu: quando um recurso novo "não aparece", é este número que
 // diz se o aparelho está atrasado ou se o defeito é do aplicativo.
-const VERSAO = 135;
+const VERSAO = 136;
 const $ = id => document.getElementById(id);
 const LS = {
   g: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
@@ -5331,6 +5331,31 @@ function syncAnimalSaleTrans(a) {
     a.linkTrans = null;
   }
 }
+// ===== SAÍDA ANTES DA ENTRADA =====
+//
+// MEDIDO NO APLICATIVO RODANDO: um animal com entrada em 01/06/26 e venda em
+// 15/01/26 era gravado sem UMA pergunta sequer. A ficha mostrava "entrada
+// 01/06/26" e "Vendido em 15/01/26" lado a lado, e o arquivo do contador saía
+// com data_entrada 01/06/2026 e data_saida 15/01/2026 — a saída antes da
+// entrada, que é a linha que um auditor pega primeiro. A morte passava igual:
+// entrada 01/06/26 e morte em 10/02/26, também sem pergunta nenhuma.
+//
+// Nenhum número do aplicativo fica errado por causa disso — nada calcula dias
+// de fazenda por animal. O que fica errado é o documento que sai daqui.
+//
+// AVISA, NÃO BARRA, e isso é decisão do dono: a data trocada pode ser a da
+// ENTRADA, e quem sabe qual das duas está certa é quem estava no curral. Uma
+// trava obrigaria a inventar uma data só para conseguir salvar.
+function saidaAntesDaEntrada(entrada, saida, oQue) {
+  if (!entrada || !saida || saida >= entrada) return '';
+  const dias = daysBetween(saida, entrada);
+  return `⚠️ ${oQue.toUpperCase()} ANTES DA ENTRADA\n\n`
+    + `Entrada em ${fmtBR(entrada)} e ${oQue.toLowerCase()} em ${fmtBR(saida)} — `
+    + `${dias} dia${dias > 1 ? 's' : ''} antes de o animal chegar à fazenda.\n\n`
+    + 'No arquivo do contador isso sai com a data de saída antes da data de '
+    + 'entrada. Confira qual das duas datas está trocada.\n\n'
+    + 'Gravar assim mesmo?';
+}
 $('form-animal').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('an-id').value;
@@ -5346,8 +5371,12 @@ $('form-animal').addEventListener('submit', e => {
   // Marcar como vendido é o momento em que a carência deixa de ser aviso e
   // passa a ser consequência. A conta é feita com a DATA DA VENDA, não com
   // hoje: vender daqui a um mês pode estar liberado, vender agora não.
+  // A data de entrada é lida uma vez e serve às duas conferências abaixo.
+  const entradaData = $('an-entry-date').value || null;
   if (sold) {
     const dataVenda = $('an-sold-date').value || todayISO();
+    const antes = saidaAntesDaEntrada(entradaData, dataVenda, 'Venda');
+    if (antes && !confirm(antes)) { focarCampo('an-sold-date'); return; }
     const prov = { manejoData: $('an-manejo-data').value || null,
       manejoMedicamento: $('an-manejo-medicamento').value.trim() || null };
     const c = carenciaDoAnimal(prov, dataVenda);
@@ -5357,6 +5386,13 @@ $('form-animal').addEventListener('submit', e => {
         + `Só libera em ${fmtBR(c.liberadoEm)} — faltam ${c.faltam} dia(s) para a data da venda.\n\n`
         + 'Abater antes disso deixa resíduo de medicamento na carne, e quem responde é você.\n\n'
         + 'Registrar a venda mesmo assim?')) return;
+  }
+  // A morte é o espelho da venda, e saía pela mesma porta sem conferência
+  // nenhuma: o mesmo animal morrendo antes de chegar.
+  if (dead) {
+    const dataMorte = $('an-dead-date').value || todayISO();
+    const antes = saidaAntesDaEntrada(entradaData, dataMorte, 'Morte');
+    if (antes && !confirm(antes)) { focarCampo('an-dead-date'); return; }
   }
   // O peso de ENTRADA é a quarta porta: ele vira uma pesagem de verdade no
   // histórico, e entrava sem passar por trava nenhuma. Aqui a conferência é
